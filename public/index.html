@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mario Cuts</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="pole" aria-hidden="true"></div>
+<header><div class="wrap"><div class="logo">Mario Cuts</div></div></header>
+<main class="wrap">
+  <div class="hero">
+    <div><h1>Sharp cuts.<br>Mario's chair.</h1><p>Pick a service, choose a time and book your seat with Mario.</p><a href="#book">Book a cut</a></div>
+    <canvas id="pole3d" aria-hidden="true"></canvas>
+  </div>
+  <section id="cancelBox" class="box" hidden><h2>Your booking</h2><p id="cancelText">Need to cancel? Save this page's link to come back to it.</p><button id="cancelBtn">Cancel this booking</button></section>
+  <section id="book">
+    <h2>1. Pick a service</h2><div class="grid" id="services"></div>
+    <h2>2. Pick a time</h2><label for="date">Date</label><input type="date" id="date"><p id="dayNote" class="mute"></p><div class="times" id="times"></div>
+    <h2>3. Your details</h2>
+    <form id="form" novalidate>
+      <label for="name">Name</label><input id="name" autocomplete="name" maxlength="60">
+      <label for="phone">Phone number</label><input id="phone" type="tel" autocomplete="tel" maxlength="30">
+      <p class="mute">Your name and phone number are saved with your booking for the shop to see.</p>
+      <button class="primary" id="submit">Confirm booking</button>
+    </form>
+    <p id="msg" role="status"></p>
+  </section>
+  <section><h2>Visit</h2><p id="hours"></p><p id="contact"></p></section>
+</main>
+<footer><div class="wrap">Mario Cuts · <a href="/owner">Owner sign in</a></div></footer>
+<script src="/scene.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

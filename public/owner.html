@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mario Cuts: Owner</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="pole" aria-hidden="true"></div>
+<header><div class="wrap"><div class="logo">Mario Cuts</div></div></header>
+<main class="wrap">
+  <section id="login" hidden>
+    <h2>Owner sign in</h2>
+    <form id="loginForm"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required><p><button class="primary">Sign in</button></p></form>
+  </section>
+  <section id="dash" hidden>
+    <div class="row"><h2>Mario's bookings</h2><button id="logout">Sign out</button></div>
+    <div class="stats"><div class="box">Today<b id="sToday">0</b></div><div class="box">Upcoming<b id="sUp">0</b></div><div class="box">Upcoming value<b id="sValue">$0</b></div></div>
+    <label for="filter">Show</label>
+    <select id="filter"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="open">Past, needs marking</option><option value="closed">Done and cancelled</option></select>
+    <div id="list"></div>
+  </section>
+  <p id="msg" role="status"></p>
+</main>
+<script src="/owner.js"></script>
+</body>
+</html>
