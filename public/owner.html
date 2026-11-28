@@ -21,6 +21,10 @@
     <label for="filter">Show</label>
     <select id="filter"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="open">Past, needs marking</option><option value="closed">Done and cancelled</option></select>
     <div id="list"></div>
+    <h3>Help a customer who forgot their password</h3>
+    <p class="mute">First make sure you're talking to the account holder, for example by calling the number on their account. A reset signs them out everywhere.</p>
+    <form id="resetForm"><label for="resetEmail">Customer's email</label><input id="resetEmail" type="email" required><p><button>Create temporary password</button></p></form>
+    <p id="resetResult" role="status"></p>
   </section>
   <p id="msg" role="status"></p>
 </main>

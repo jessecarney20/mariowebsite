@@ -47,3 +47,5 @@ body{background:radial-gradient(ellipse at 80% 0,#4a1d17 0,transparent 55%),var(
 .box{box-shadow:0 10px 24px #0005}
 @media (max-width:640px){.hero{grid-template-columns:1fr}#pole3d{height:300px}}
 footer a{color:var(--cream)}
+.navlink{color:var(--cream);border:1px solid var(--gold);border-radius:6px;padding:10px 16px;text-decoration:none;font-weight:600}
+#signedIn input+select,#signedIn select+button{margin-top:8px}

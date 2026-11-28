@@ -5,7 +5,7 @@ const nice = d => new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: 
 let data = null;
 function show(signedIn) {
   $("login").hidden = signedIn; $("dash").hidden = !signedIn;
-  if (!signedIn) { data = null; $("list").replaceChildren(); }
+  if (!signedIn) { data = null; $("list").replaceChildren(); $("resetResult").textContent = ""; }
 }
 async function api(url, body) {
   const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
@@ -55,6 +55,14 @@ function render() {
   });
 }
 $("filter").onchange = render;
+$("resetForm").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await api("/api/owner/reset-customer", { email: $("resetEmail").value });
+    $("resetResult").textContent = "Temporary password for " + r.name + " (phone on account: " + r.phone + "): " + r.temporary + ". Ask them to change it after signing in.";
+    $("resetEmail").value = "";
+  } catch (x) { $("resetResult").textContent = x.message; }
+};
 $("loginForm").onsubmit = async e => {
   e.preventDefault();
   try { await api("/api/owner/login", { password: $("pw").value }); $("pw").value = ""; $("msg").textContent = ""; load(); }

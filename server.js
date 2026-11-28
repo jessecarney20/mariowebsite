@@ -12,11 +12,14 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 // A damaged data file stops startup, so it is never silently overwritten.
 let bookings = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")) : [];
 
-function save(next) {
-  fs.writeFileSync(FILE + ".tmp", JSON.stringify(next, null, 2), { mode: 0o600 });
-  fs.renameSync(FILE + ".tmp", FILE);
-  bookings = next;
+const USERS_FILE = path.join(DATA_DIR, "users.json");
+let users = fs.existsSync(USERS_FILE) ? JSON.parse(fs.readFileSync(USERS_FILE, "utf8")) : [];
+function writeFile(file, value) {
+  fs.writeFileSync(file + ".tmp", JSON.stringify(value, null, 2), { mode: 0o600 });
+  fs.renameSync(file + ".tmp", file);
 }
+function save(next) { writeFile(FILE, next); bookings = next; }
+function saveUsers(next) { writeFile(USERS_FILE, next); users = next; }
 
 const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 function shopNow() {
@@ -53,6 +56,124 @@ const isOwner = req => (sessions.get(cookie(req)) || 0) > Date.now();
 const setCookie = (v, age) => `owner=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${PROD ? "; Secure" : ""}`;
 const clientIp = req => (process.env.TRUST_PROXY === "1" && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress;
 
+// ---- Customer accounts ----
+const scrypt = require("util").promisify(crypto.scrypt);
+const MONTH = 30 * 86400;
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  return { salt, hash: (await scrypt(password, salt, 64)).toString("hex") };
+}
+async function passwordMatches(password, record) {
+  // Unknown accounts do the same work, so timing reveals less.
+  const got = await scrypt(typeof password === "string" ? password.slice(0, 200) : "", record ? record.salt : "none", 64);
+  return !!record && crypto.timingSafeEqual(got, Buffer.from(record.hash, "hex"));
+}
+const goodPassword = p => typeof p === "string" && p.length >= 10 && p.length <= 200;
+const custToken = req => (/(?:^|;\s*)cust=([a-f0-9]{64})/.exec(req.headers.cookie || "") || [])[1];
+function currentUser(req) {
+  const t = custToken(req);
+  if (!t) return null;
+  const h = sha(t).toString("hex");
+  return users.find(u => u.sessions.some(s => s.hash === h && s.expires > Date.now())) || null;
+}
+const custCookie = (v, age) => `cust=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${PROD ? "; Secure" : ""}`;
+// Returns the new cookie and the user's updated session list (stored hashed, newest five).
+function newSession(old) {
+  const token = crypto.randomBytes(32).toString("hex");
+  const sessions = [...old.filter(s => s.expires > Date.now()).slice(-4), { hash: sha(token).toString("hex"), expires: Date.now() + MONTH * 1000 }];
+  return { sessions, headers: { "Set-Cookie": custCookie(token, MONTH) } };
+}
+const publicUser = u => ({ name: u.name, email: u.email, phone: u.phone });
+const cleanName = v => { const s = typeof v === "string" ? v.trim() : ""; return s && s.length <= 60 ? s : ""; };
+const cleanPhone = v => { const d = typeof v === "string" ? v.replace(/\D/g, "") : ""; return d.length >= 10 && d.length <= 15 ? d : ""; };
+const upcoming = b => b.status === "booked" && isFuture(b.date, b.time);
+
+async function account(route, req, res, ip) {
+  if (route === "GET /api/me") {
+    const u = currentUser(req);
+    return send(res, 200, { user: u ? publicUser(u) : null });
+  }
+  if (route === "POST /api/signup") {
+    const b = await readJson(req);
+    if (limited("signup:" + ip, 5, 36e5) || limited("signup:all", 60, 36e5)) return send(res, 429, { error: "Too many sign-ups. Please try again later." });
+    const name = cleanName(b.name), phone = cleanPhone(b.phone);
+    const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
+    if (!name) return send(res, 400, { error: "Enter your name." });
+    if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: "Enter a valid email address." });
+    if (!phone) return send(res, 400, { error: "Enter a phone number with area code." });
+    if (!goodPassword(b.password)) return send(res, 400, { error: "Use a password of at least 10 characters." });
+    const password = await hashPassword(b.password);
+    // Checked after the await, so one email cannot be registered twice.
+    if (users.some(u => u.email === email)) return send(res, 409, { error: "An account with that email already exists. Try signing in." });
+    const s = newSession([]);
+    const user = { id: crypto.randomUUID(), name, email, phone, ...password, sessions: s.sessions };
+    saveUsers([...users, user]);
+    return send(res, 201, { user: publicUser(user) }, s.headers);
+  }
+  if (route === "POST /api/login") {
+    const b = await readJson(req);
+    const email = typeof b.email === "string" ? b.email.trim().toLowerCase().slice(0, 120) : "";
+    if (limited("clogin:" + ip, 10, 9e5) || limited("clogin:" + ip + ":" + email, 5, 9e5) || limited("clogin:mail:" + email, 20, 9e5))
+      return send(res, 429, { error: "Too many attempts. Wait 15 minutes." });
+    const found = users.find(u => u.email === email);
+    const ok = await passwordMatches(b.password, found);
+    const user = ok && users.find(u => u.id === found.id && u.hash === found.hash);
+    if (!user) return send(res, 401, { error: "Wrong email or password." });
+    const s = newSession(user.sessions);
+    saveUsers(users.map(u => u === user ? { ...u, sessions: s.sessions } : u));
+    return send(res, 200, { user: publicUser(user) }, s.headers);
+  }
+
+  const b = req.method === "POST" ? await readJson(req) : {};
+  const user = currentUser(req); // read after the body, so it is up to date
+  if (!user) return send(res, 401, { error: "Please sign in." });
+  const mine = id => bookings.find(x => x.id === id && x.userId === user.id && upcoming(x));
+
+  if (route === "POST /api/logout") {
+    const h = sha(custToken(req)).toString("hex");
+    saveUsers(users.map(u => u === user ? { ...u, sessions: u.sessions.filter(s => s.hash !== h) } : u));
+    return send(res, 200, { ok: true }, { "Set-Cookie": custCookie("", 0) });
+  }
+  if (route === "GET /api/my/bookings") {
+    return send(res, 200, { bookings: bookings.filter(x => x.userId === user.id)
+      .map(x => ({ id: x.id, service: x.service, price: x.price, date: x.date, time: x.time, status: x.status, upcoming: upcoming(x) })) });
+  }
+  if (route === "POST /api/my/cancel") {
+    const found = mine(b.id);
+    if (!found) return send(res, 404, { error: "That booking cannot be cancelled." });
+    save(bookings.map(x => x === found ? { ...x, status: "cancelled" } : x));
+    return send(res, 200, { ok: true });
+  }
+  if (route === "POST /api/my/reschedule") {
+    if (limited("move:" + user.id, 10, 36e5)) return send(res, 429, { error: "Too many changes. Please try again later." });
+    const found = mine(b.id);
+    if (!found) return send(res, 404, { error: "That booking cannot be changed." });
+    if (!validDate(b.date) || !allTimes().includes(b.time) || !isFuture(b.date, b.time)) return send(res, 400, { error: "Pick an available date and time." });
+    if (isTaken(b.date, b.time)) return send(res, 409, { error: "Sorry, that time is taken." });
+    // One write moves the booking: the old time is only freed if the new one is saved.
+    save(bookings.map(x => x === found ? { ...x, date: b.date, time: b.time } : x));
+    return send(res, 200, { ok: true });
+  }
+  if (route === "POST /api/my/password" || route === "POST /api/my/delete") {
+    if (limited("confirm:" + user.id, 5, 9e5)) return send(res, 429, { error: "Too many attempts. Wait 15 minutes." });
+    if (!(await passwordMatches(b.password, user))) return send(res, 400, { error: "Your current password is wrong." });
+    if (route === "POST /api/my/password") {
+      if (!goodPassword(b.newPassword)) return send(res, 400, { error: "Use a new password of at least 10 characters." });
+      const password = await hashPassword(b.newPassword);
+      if (!users.includes(user)) return send(res, 409, { error: "Your account changed. Please try again." });
+      const s = newSession([]); // signs out every other device
+      saveUsers(users.map(u => u === user ? { ...u, ...password, sessions: s.sessions } : u));
+      return send(res, 200, { ok: true }, s.headers);
+    }
+    if (!users.some(u => u.id === user.id)) return send(res, 404, { error: "Account not found." });
+    // Cancel upcoming visits and strip personal details from this account's records.
+    save(bookings.map(x => x.userId !== user.id ? x : { ...x, status: upcoming(x) ? "cancelled" : x.status, name: "Deleted account", phone: "", userId: undefined, cancelHash: undefined }));
+    saveUsers(users.filter(u => u.id !== user.id));
+    return send(res, 200, { ok: true }, { "Set-Cookie": custCookie("", 0) });
+  }
+  send(res, 404, { error: "Not found." });
+}
+
 const SECURITY = {
   "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
   "Content-Security-Policy": "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
@@ -74,7 +195,8 @@ function readJson(req) {
 const FILES = {
   "/": ["index.html", "text/html"], "/owner": ["owner.html", "text/html"],
   "/style.css": ["style.css", "text/css"], "/app.js": ["app.js", "text/javascript"],
-  "/owner.js": ["owner.js", "text/javascript"], "/scene.js": ["scene.js", "text/javascript"]
+  "/owner.js": ["owner.js", "text/javascript"],
+  "/account": ["account.html", "text/html"], "/account.js": ["account.js", "text/javascript"], "/scene.js": ["scene.js", "text/javascript"]
 };
 
 async function handle(req, res) {
@@ -84,6 +206,7 @@ async function handle(req, res) {
     res.writeHead(200, { ...SECURITY, "Content-Type": type + "; charset=utf-8" });
     return res.end(fs.readFileSync(path.join(__dirname, "public", name)));
   }
+  if (/^\/api\/(me|signup|login|logout|my\/[a-z]+)$/.test(url.pathname)) return account(route, req, res, ip);
   if (route === "GET /api/config") {
     const today = shopNow().date;
     return send(res, 200, { shop: cfg.shop, services: cfg.services, openDays: cfg.openDays, openHour: cfg.openHour, closeHour: cfg.closeHour, today, lastDay: addDays(today, cfg.daysAhead) });
@@ -102,13 +225,16 @@ async function handle(req, res) {
     if (!validDate(b.date) || !allTimes().includes(b.time) || !isFuture(b.date, b.time)) return send(res, 400, { error: "Pick an available date and time." });
     if (!name || name.length > 60) return send(res, 400, { error: "Enter your name." });
     if (digits.length < 10 || digits.length > 15) return send(res, 400, { error: "Enter a phone number with area code." });
+    const user = currentUser(req); // guests can still book without an account
+    if (user && bookings.filter(x => x.userId === user.id && upcoming(x)).length >= cfg.maxActivePerPhone)
+      return send(res, 409, { error: "Your account has the maximum number of upcoming bookings." });
     // No await between this check and save(), so two requests cannot take one slot.
     if (isTaken(b.date, b.time)) return send(res, 409, { error: "Sorry, that time was just taken." });
     if (bookings.filter(x => x.phone === digits && x.status === "booked" && isFuture(x.date, x.time)).length >= cfg.maxActivePerPhone)
       return send(res, 409, { error: "This phone number has the maximum number of upcoming bookings." });
     const token = crypto.randomBytes(24).toString("hex");
-    save([...bookings, { id: crypto.randomUUID(), name, phone: digits, service: service.name, price: service.price, date: b.date, time: b.time, status: "booked", cancelHash: sha(token).toString("hex") }]);
-    return send(res, 201, { cancelToken: token });
+    save([...bookings, { id: crypto.randomUUID(), name, phone: digits, service: service.name, price: service.price, date: b.date, time: b.time, status: "booked", cancelHash: sha(token).toString("hex"), userId: user ? user.id : undefined }]);
+    return send(res, 201, { cancelToken: token, saved: !!user });
   }
   if (route === "POST /api/cancel") {
     const { token } = await readJson(req);
@@ -129,12 +255,22 @@ async function handle(req, res) {
   }
   if (url.pathname.startsWith("/api/owner/")) {
     if (!isOwner(req)) return send(res, 401, { error: "Please sign in." });
-    if (route === "GET /api/owner/bookings") return send(res, 200, { now: shopNow(), bookings: bookings.map(({ cancelHash, ...b }) => b) });
+    if (route === "GET /api/owner/bookings") return send(res, 200, { now: shopNow(), bookings: bookings.map(({ cancelHash, userId, ...b }) => b) });
     if (route === "POST /api/owner/status") {
       const { id, status } = await readJson(req);
       if (!["done", "cancelled"].includes(status) || !bookings.some(b => b.id === id && b.status === "booked")) return send(res, 400, { error: "That booking cannot be changed." });
       save(bookings.map(b => b.id === id ? { ...b, status } : b));
       return send(res, 200, { ok: true });
+    }
+    if (route === "POST /api/owner/reset-customer") {
+      const { email } = await readJson(req);
+      const found = users.find(u => u.email === String(email).trim().toLowerCase());
+      if (!found) return send(res, 404, { error: "No account uses that email." });
+      const temporary = crypto.randomBytes(9).toString("base64url");
+      const password = await hashPassword(temporary);
+      if (!users.includes(found)) return send(res, 409, { error: "That account changed. Please try again." });
+      saveUsers(users.map(u => u === found ? { ...u, ...password, sessions: [] } : u));
+      return send(res, 200, { temporary, name: found.name, phone: found.phone });
     }
     if (route === "POST /api/owner/logout") {
       await readJson(req); sessions.delete(cookie(req));

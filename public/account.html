@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mario Cuts: My account</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="pole" aria-hidden="true"></div>
+<header><div class="wrap"><div class="logo">Mario Cuts</div><a class="navlink" href="/">Book a cut</a></div></header>
+<main class="wrap">
+  <p id="msg" role="status"></p>
+  <div id="signedOut" hidden>
+    <section><h2>Sign in</h2>
+      <form id="loginForm">
+        <label for="liEmail">Email</label><input id="liEmail" type="email" autocomplete="email" required>
+        <label for="liPassword">Password</label><input id="liPassword" type="password" autocomplete="current-password" required>
+        <p><button class="primary">Sign in</button></p>
+      </form>
+      <p class="mute">Forgot your password? Contact the shop for a temporary one.</p>
+    </section>
+    <section><h2>Create an account</h2>
+      <form id="signupForm">
+        <label for="suName">Name</label><input id="suName" autocomplete="name" maxlength="60" required>
+        <label for="suEmail">Email</label><input id="suEmail" type="email" autocomplete="email" maxlength="120" required>
+        <label for="suPhone">Phone number</label><input id="suPhone" type="tel" autocomplete="tel" maxlength="30" required>
+        <label for="suPassword">Password (at least 10 characters)</label><input id="suPassword" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
+        <p class="mute">The shop saves these details to manage your appointments. You can delete your account at any time.</p>
+        <button class="primary">Sign up</button>
+      </form>
+    </section>
+  </div>
+  <div id="signedIn" hidden>
+    <section><div class="row"><h2 id="hello">My account</h2><button id="logout">Sign out</button></div>
+      <p id="who" class="mute"></p>
+      <h3>Upcoming bookings</h3><div id="upcoming"></div>
+      <h3>History</h3><div id="history"></div>
+    </section>
+    <section><h2>Change password</h2>
+      <form id="passwordForm">
+        <label for="oldPassword">Current password</label><input id="oldPassword" type="password" autocomplete="current-password" required>
+        <label for="newPassword">New password (at least 10 characters)</label><input id="newPassword" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
+        <p><button>Change password</button></p>
+      </form>
+    </section>
+    <section><h2>Delete account</h2>
+      <p class="mute">This cancels your upcoming bookings and removes your name, email and phone number from your account and its bookings. Bookings made as a guest are not included.</p>
+      <form id="deleteForm"><label for="deletePassword">Current password</label><input id="deletePassword" type="password" autocomplete="current-password" required><p><button id="deleteBtn">Delete my account</button></p></form>
+    </section>
+  </div>
+</main>
+<footer><div class="wrap">Mario Cuts</div></footer>
+<script src="/account.js"></script>
+</body>
+</html>
