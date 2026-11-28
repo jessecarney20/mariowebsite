@@ -2,7 +2,6 @@ const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const clock = t => { const [h, m] = t.split(":").map(Number); return ((h % 12) || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
 const nice = d => new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-let service = null, time = null, request = 0;
 
 async function api(url, body) {
   const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
@@ -10,47 +9,220 @@ async function api(url, body) {
   if (!r.ok) throw new Error(data.error);
   return data;
 }
-async function loadTimes() {
-  const mine = ++request, d = $("date").value;
-  try {
-    const { times } = await api("/api/times?date=" + encodeURIComponent(d));
-    if (mine !== request) return;
-    $("times").replaceChildren();
-    $("dayNote").textContent = times.length ? nice(d) : "The shop is not taking bookings that day. Choose another date.";
-    if (!times.some(x => x.time === time && x.open)) time = null;
-    times.forEach(x => {
-      const b = el("button", clock(x.time)); b.type = "button"; b.disabled = !x.open; b.setAttribute("aria-pressed", x.time === time);
-      b.onclick = () => { time = x.time; [...$("times").children].forEach(c => c.setAttribute("aria-pressed", c === b)); };
-      $("times").append(b);
-    });
-  } catch { $("dayNote").textContent = "Times could not be loaded. Please refresh."; }
+
+// Booking shows one step at a time: 1 cut, 2 date, 3 time, 4 your info, then 5 booked.
+const SCREENS = ["step1", "step2", "step3", "step4", "done"];
+const GONE = "That time is no longer open. Pick another one.";
+let config = null, service = null, date = null, time = null, month = null;
+let step = 1, request = 0, drawn = "", sending = false, todayFull = false, waiting = 0;
+
+const screen = n => $(SCREENS[n - 1]);
+const ready = n => n === 1 || (n === 2 && !!service) || (n === 3 && !!(service && date)) || (n === 4 && !!(service && date && time));
+const mark = (box, chosen) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === chosen)));
+const say = text => { $("msg").textContent = text; if (text) $("msg").scrollIntoView({ block: "nearest" }); };
+
+function paintSteps() {
+  $("stepbar").querySelectorAll("button").forEach(b => {
+    const n = Number(b.dataset.step);
+    b.disabled = n !== step && !ready(n);
+    if (n === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+  });
+  $("stepbar").hidden = step === 5;
+  $("back").hidden = step === 1 || step === 5;
+  $("again").hidden = step !== 5;
 }
-$("date").onchange = () => { time = null; loadTimes(); };
+function showBooking() {
+  screen(step).querySelector("h3").focus({ preventScroll: true });
+  $("book").scrollIntoView({ block: "start" });
+}
+function go(n, note = "", quiet = false) {
+  clearTimeout(waiting);
+  $("book").classList.toggle("back", n < step); // slide in from the side you're heading to
+  step = n;
+  SCREENS.forEach((id, i) => { $(id).hidden = i !== n - 1; });
+  if (n === 2) { drawCalendar(); checkToday(); }
+  if (n === 4) fillTicket("tk", { service, date, time });
+  paintSteps();
+  $("msg").textContent = note;
+  if (!quiet) showBooking();
+}
+// Wait a moment after a tap, so the button is seen going in, then move on.
+function later(n) {
+  clearTimeout(waiting);
+  waiting = setTimeout(() => { if (ready(n)) go(n); }, 320);
+}
+function restart(quiet) {
+  service = date = time = month = null; drawn = ""; request++;
+  mark($("services"), null); $("times").replaceChildren(); $("dayNote").textContent = "";
+  go(1, "", quiet);
+}
+function fillTicket(prefix, pick) {
+  const s = config && config.services.find(x => x.id === pick.service);
+  $(prefix + "Name").textContent = s ? s.name : "";
+  $(prefix + "Price").textContent = s ? "$" + s.price : "";
+  $(prefix + "When").textContent = pick.date && pick.time ? nice(pick.date) + " at " + clock(pick.time) : "";
+}
+
+// ---- The calendar (dates are the shop's, so the maths is done in UTC) ----
+const utc = d => new Date(d + "T12:00:00Z");
+const iso = x => x.toISOString().slice(0, 10);
+const bookable = d => d >= config.today && d <= config.lastDay && config.openDays.includes(utc(d).getUTCDay()) && !(d === config.today && todayFull);
+function firstBookable() {
+  for (const x = utc(config.today); iso(x) <= config.lastDay; x.setUTCDate(x.getUTCDate() + 1)) if (bookable(iso(x))) return iso(x);
+  return config.today;
+}
+function drawCalendar() {
+  if (!config) return;
+  const shown = month || (date || firstBookable()).slice(0, 7);
+  const [y, m] = shown.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1, 12)), length = new Date(Date.UTC(y, m, 0, 12)).getUTCDate();
+  $("monthName").textContent = first.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  $("prevMonth").disabled = shown <= config.today.slice(0, 7);
+  $("nextMonth").disabled = shown >= config.lastDay.slice(0, 7);
+  const turn = by => () => { month = iso(new Date(Date.UTC(y, m - 1 + by, 1, 12))).slice(0, 7); drawCalendar(); };
+  $("prevMonth").onclick = turn(-1);
+  $("nextMonth").onclick = turn(1);
+  const cells = Array.from({ length: first.getUTCDay() }, () => el("span"));
+  for (let n = 1; n <= length; n++) {
+    const d = shown + "-" + String(n).padStart(2, "0"), b = el("button", String(n), d === config.today ? "day today" : "day");
+    b.type = "button"; b.dataset.date = d; b.disabled = !bookable(d);
+    b.setAttribute("aria-label", utc(d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) + (b.disabled ? ", not available" : ""));
+    b.setAttribute("aria-pressed", String(d === date));
+    b.onclick = () => pickDate(b);
+    cells.push(b);
+  }
+  $("days").replaceChildren(...cells);
+}
+// Today can only be tapped while it still has an open time.
+async function checkToday() {
+  if (!config) return;
+  try {
+    const { times } = await api("/api/times?date=" + config.today);
+    const full = !times.some(x => x.open);
+    if (full !== todayFull) { todayFull = full; if (step === 2) drawCalendar(); }
+  } catch { /* the time step reports loading problems */ }
+}
+function pickDate(button) {
+  const d = button.dataset.date;
+  if (d !== date) { date = d; time = null; drawn = ""; $("times").replaceChildren(); $("dayNote").textContent = "Loading times..."; }
+  month = d.slice(0, 7);
+  mark($("days"), button);
+  paintSteps();
+  $("msg").textContent = "";
+  loadTimes();
+  later(3);
+}
+
+// ---- Times ----
+async function loadTimes() {
+  if (!date || sending) return;
+  const mine = ++request, d = date;
+  let times;
+  try { ({ times } = await api("/api/times?date=" + encodeURIComponent(d))); }
+  catch { if (mine === request) $("dayNote").textContent = "Times could not be loaded. Please refresh."; return; }
+  if (mine !== request) return;
+  const open = times.filter(x => x.open).map(x => x.time);
+  $("dayNote").textContent = !times.length ? "The shop is not taking bookings that day. Choose another date."
+    : open.length ? nice(d) : nice(d) + " is fully booked. Choose another date.";
+  // Rebuild the buttons only when something changed, so a refresh never interrupts a tap or moves the keyboard.
+  const latest = d + JSON.stringify(times);
+  if (latest !== drawn) {
+    drawn = latest;
+    $("times").replaceChildren(...times.map(x => {
+      const b = el("button", clock(x.time)); b.type = "button"; b.disabled = !x.open;
+      b.setAttribute("aria-pressed", String(x.open && x.time === time));
+      b.onclick = () => { time = x.time; mark($("times"), b); paintSteps(); $("msg").textContent = ""; later(4); };
+      return b;
+    }));
+  }
+  if (time && !open.includes(time)) {
+    time = null;
+    mark($("times"), null);
+    const box = $("book").getBoundingClientRect(), looking = box.bottom > 0 && box.top < innerHeight;
+    if (step === 4) go(3, GONE, !looking);
+    else {
+      if (step === 3) { clearTimeout(waiting); $("msg").textContent = GONE; }
+      paintSteps();
+    }
+  }
+}
+
+$("stepbar").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled && Number(b.dataset.step) !== step) go(Number(b.dataset.step)); };
+$("back").onclick = () => go(step - 1);
+$("again").onclick = () => restart();
+// "Book a cut" jumps to the steps without wiping a saved cancel link from the address bar.
+document.querySelectorAll('a[href="#book"]').forEach(a => a.addEventListener("click", e => {
+  e.preventDefault();
+  if (step === 5) restart(); else showBooking();
+}));
+
 $("form").onsubmit = async e => {
   e.preventDefault();
-  if (!service || !time) { $("msg").textContent = !service ? "Pick a service." : "Pick a time."; return; }
-  $("submit").disabled = true; $("msg").textContent = "Saving...";
-  const d = $("date").value, t = time;
+  if (sending) return;
+  const missing = !service ? 1 : !date ? 2 : !time ? 3 : 0;
+  if (missing) return go(missing, ["Pick a service.", "Pick a date.", "Pick a time."][missing - 1]);
+  const chosen = { service, date, time };
+  sending = true; request++; // a refresh must not mistake this booking for someone else's
+  $("submit").disabled = true; say("Saving...");
   try {
-    const { cancelToken, saved } = await api("/api/bookings", { service, date: d, time: t, name: $("name").value, phone: $("phone").value });
+    const { cancelToken, saved } = await api("/api/bookings", { ...chosen, name: $("name").value, phone: $("phone").value });
+    fillTicket("done", chosen);
     history.replaceState(null, "", "#cancel=" + cancelToken);
     showCancel();
-    $("msg").textContent = "Booked: " + nice(d) + " at " + clock(t) + (saved ? ". You can change or cancel it under My account." : ". To cancel later, save the link now in your address bar.");
-    time = null;
-  } catch (x) { $("msg").textContent = x.message || "Your booking may not have been saved. Please call the shop."; }
-  $("submit").disabled = false; loadTimes();
+    time = null; sending = false;
+    go(5, "Booked: " + nice(chosen.date) + " at " + clock(chosen.time) + (saved ? ". You can change or cancel it under My account." : ". To cancel later, save the link now in your address bar."));
+    loadTimes();
+  } catch (x) {
+    sending = false;
+    const noReply = x instanceof TypeError || x instanceof SyntaxError;
+    say(noReply || !x.message ? "Your booking may not have been saved. Please call the shop." : x.message);
+    if (!noReply) loadTimes(); // if that time is gone, this goes back to the time step
+  }
+  $("submit").disabled = false;
 };
+
 function showCancel() {
   const token = (/^#cancel=([a-f0-9]{48})$/.exec(location.hash) || [])[1];
   $("cancelBox").hidden = !token; $("cancelBtn").hidden = false;
   if (!token) return;
   let armed = false; $("cancelBtn").textContent = "Cancel this booking";
+  $("cancelText").textContent = "Need to cancel? Save this page's link to come back to it.";
   $("cancelBtn").onclick = async () => {
     if (!armed) { armed = true; $("cancelBtn").textContent = "Tap again to cancel"; return; }
-    try { await api("/api/cancel", { token }); $("cancelText").textContent = "Your booking is cancelled."; $("cancelBtn").hidden = true; history.replaceState(null, "", "/"); loadTimes(); }
-    catch (x) { $("cancelText").textContent = x.message; }
+    try {
+      await api("/api/cancel", { token });
+      $("cancelText").textContent = "Your booking is cancelled."; $("cancelBtn").hidden = true;
+      history.replaceState(null, "", "/");
+      if (step === 5) restart(true);
+      loadTimes();
+    } catch (x) { $("cancelText").textContent = x.message; }
   };
 }
+
+// [2,3,4,5,6] reads as "Tuesday to Saturday"; other mixes are listed out.
+function dayRange(openDays) {
+  const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const days = [...new Set(openDays)].sort((a, b) => a - b), list = days.map(i => names[i]);
+  if (days.length === 7) return "Every day";
+  if (days.length > 2 && days[days.length - 1] - days[0] === days.length - 1) return list[0] + " to " + list[list.length - 1];
+  return list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] : list.join("");
+}
+function hourText(hour) {
+  const all = Math.round(hour * 60), h = Math.floor(all / 60), m = all % 60;
+  return ((h % 12) || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h % 24 < 12 ? " AM" : " PM");
+}
+function describeShop(c) {
+  const days = dayRange(c.openDays), hours = hourText(c.openHour) + " to " + hourText(c.closeHour);
+  $("heroHours").replaceChildren(el("span", "Open " + (days === "Every day" ? "every day" : days)), el("span", hours));
+  $("visitDays").textContent = days;
+  $("hours").textContent = hours;
+  const lines = [];
+  if (c.shop.address) lines.push(el("span", c.shop.address));
+  if (c.shop.phone) { const a = el("a", c.shop.phone); a.href = "tel:" + c.shop.phone.replace(/[^\d+]/g, ""); lines.push(a); }
+  $("contact").replaceChildren(...lines);
+  $("contact").hidden = !lines.length;
+}
+
 (async () => {
   showCancel();
   api("/api/me").then(({ user }) => {
@@ -60,18 +232,15 @@ function showCancel() {
     if (!$("phone").value) $("phone").value = user.phone;
   }).catch(() => {});
   try {
-    const c = await api("/api/config");
-    c.services.forEach(s => {
+    config = await api("/api/config");
+    $("services").replaceChildren(...config.services.map(s => {
       const b = el("button", null, "svc"); b.type = "button"; b.setAttribute("aria-pressed", "false");
-      b.append(el("span", s.name), el("small", "$" + s.price));
-      b.onclick = () => { service = s.id; [...$("services").children].forEach(x => x.setAttribute("aria-pressed", x === b)); };
-      $("services").append(b);
-    });
-    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    $("hours").textContent = "Open " + c.openDays.map(i => days[i]).join(", ") + ", " + clock(c.openHour + ":00") + " to " + clock(c.closeHour + ":00");
-    $("contact").textContent = [c.shop.address, c.shop.phone].filter(Boolean).join(" · ");
-    $("date").min = c.today; $("date").max = c.lastDay; $("date").value = c.today;
-    loadTimes();
-    setInterval(loadTimes, 30000);
+      b.append(el("span", s.name, "what"), el("span", "$" + s.price, "cost"));
+      b.onclick = () => { service = s.id; mark($("services"), b); paintSteps(); $("msg").textContent = ""; later(2); };
+      return b;
+    }));
+    describeShop(config);
+    checkToday();
+    setInterval(() => { loadTimes(); if (step === 2) checkToday(); }, 30000);
   } catch { $("msg").textContent = "The booking system cannot be reached. Please refresh."; }
 })();

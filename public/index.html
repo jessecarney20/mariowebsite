@@ -3,46 +3,136 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050507">
 <title>Mario Cuts</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,700;0,6..96,900;1,6..96,500;1,6..96,700;1,6..96,900&amp;family=Jost:wght@400;500;600&amp;display=swap" rel="stylesheet">
 <link href="/style.css" rel="stylesheet">
 </head>
 <body>
-<div class="pole" aria-hidden="true"></div>
-<header><div class="wrap"><div class="logo">Mario Cuts</div><nav><a class="navlink" id="accountLink" href="/account">Sign in / Sign up</a></nav></div></header>
-<main class="wrap">
-  <div class="hero">
-    <div class="floor" aria-hidden="true"></div>
-    <div><h1>Sharp cuts.<br>Mario's chair.</h1><p>Pick a service, choose a time and book your seat with Mario.</p><p class="heroBtns"><a class="btn3d" href="#book">Book a cut</a></p></div>
-    <canvas id="pole3d" aria-hidden="true"></canvas>
-  </div>
-  <div class="ticker" aria-hidden="true"><div><span>FRESH CUTS ✦ BEARD TRIMS ✦ BOOK ONLINE ✦ MARIO CUTS ✦ </span><span>FRESH CUTS ✦ BEARD TRIMS ✦ BOOK ONLINE ✦ MARIO CUTS ✦ </span></div></div>
-  <section id="cancelBox" class="box" hidden><h2>Your booking</h2><p id="cancelText">Need to cancel? Save this page's link to come back to it.</p><button id="cancelBtn">Cancel this booking</button></section>
-  <section id="book">
-    <h2>1. Pick a service</h2><div class="grid" id="services"></div>
-    <h2>2. Pick a time</h2><label for="date">Date</label><input type="date" id="date"><p id="dayNote" class="mute"></p><div class="times" id="times"></div>
-    <h2>3. Your details</h2>
-    <form id="form" novalidate>
-      <label for="name">Name</label><input id="name" autocomplete="name" maxlength="60">
-      <label for="phone">Phone number</label><input id="phone" type="tel" autocomplete="tel" maxlength="30">
-      <p class="mute">Your name and phone number are saved with your booking for the shop to see.</p>
-      <button class="primary" id="submit">Confirm booking</button>
-    </form>
-    <p id="msg" role="status"></p>
+<div class="stripe" aria-hidden="true"></div>
+<header class="col wide top">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="42" height="42"><span>Mario Cuts</span></a>
+  <a class="navlink" id="accountLink" href="/account">Sign in</a>
+</header>
+<main>
+  <section class="welcome" aria-label="Welcome">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="col wide">
+      <h1 class="hero">
+        <span class="sr">Mario Cuts</span>
+        <span class="word w1 chrome" aria-hidden="true">Mario</span>
+        <canvas class="pole3d" id="pole3d" aria-hidden="true"></canvas>
+        <span class="word w2 chrome" aria-hidden="true">Cuts</span>
+        <span class="word w2 chrome mirror" aria-hidden="true">Cuts</span>
+      </h1>
+      <div class="foot">
+        <p class="tag">Sharp cuts. Mario's chair.</p>
+        <div class="socket cta"><a class="btn3d" href="#book">Book a cut</a></div>
+        <p class="lede">Pick a service, choose a time and book your seat with Mario.</p>
+        <p class="hrs" id="heroHours"></p>
+      </div>
+    </div>
   </section>
-  <section><h2>Visit</h2><p id="hours"></p><p id="contact"></p></section>
-  <section id="videos">
-    <h2 class="center">TikTok</h2>
-    <p class="mute center">@mariocutsit</p>
-    <div class="phone"><iframe src="https://www.tiktok.com/embed/@mariocutsit" title="TikTok videos from @mariocutsit" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="encrypted-media; fullscreen"></iframe></div>
-    <p class="center"><a class="btn3d" href="https://www.tiktok.com/@mariocutsit" target="_blank" rel="noopener noreferrer">Follow on TikTok</a></p>
+
+  <section id="cancelBox" class="box cancel" hidden>
+    <h2>Your booking</h2>
+    <p id="cancelText">Need to cancel? Save this page's link to come back to it.</p>
+    <button id="cancelBtn" type="button">Cancel this booking</button>
+  </section>
+
+  <section id="book" class="col booking" aria-labelledby="bookHead">
+    <h2 class="sr" id="bookHead">Book your cut</h2>
+    <ol class="stepbar" id="stepbar">
+      <li><button type="button" data-step="1" aria-current="step"><b>1</b> <span class="lbl">Cut</span></button></li>
+      <li><button type="button" data-step="2" disabled><b>2</b> <span class="lbl">Date</span></button></li>
+      <li><button type="button" data-step="3" disabled><b>3</b> <span class="lbl">Time</span></button></li>
+      <li><button type="button" data-step="4" disabled><b>4</b> <span class="lbl">Your info</span></button></li>
+    </ol>
+
+    <div class="screen" id="step1">
+      <h3 tabindex="-1">Pick your cut</h3>
+      <div class="menu" id="services"></div>
+    </div>
+
+    <div class="screen" id="step2" hidden>
+      <h3 tabindex="-1">Pick a date</h3>
+      <div class="cal">
+        <div class="calTop">
+          <button type="button" id="prevMonth" aria-label="Previous month">&#8249;</button>
+          <p id="monthName" aria-live="polite"></p>
+          <button type="button" id="nextMonth" aria-label="Next month">&#8250;</button>
+        </div>
+        <div class="week" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+        <div class="days" id="days" role="group" aria-labelledby="monthName"></div>
+      </div>
+    </div>
+
+    <div class="screen" id="step3" hidden>
+      <h3 tabindex="-1">Pick a time</h3>
+      <p id="dayNote" class="note"></p>
+      <div class="times" id="times"></div>
+    </div>
+
+    <div class="screen" id="step4" hidden>
+      <h3 tabindex="-1">Your info</h3>
+      <form id="form" novalidate>
+        <label for="name">Name</label>
+        <input id="name" autocomplete="name" maxlength="60">
+        <label for="phone">Phone number</label>
+        <input id="phone" type="tel" autocomplete="tel" maxlength="30">
+        <p class="fine">Your name and phone number are saved with your booking for the shop to see.</p>
+        <div class="ticket">
+          <div class="tkTop">
+            <p class="tkInfo"><span class="tkLbl">Your appointment</span><strong id="tkName"></strong><span id="tkWhen"></span></p>
+            <span class="chrome tkPrice" id="tkPrice"></span>
+          </div>
+          <div class="tear" aria-hidden="true"></div>
+          <div class="tkBottom"><div class="socket"><button class="primary" id="submit">Confirm booking</button></div></div>
+        </div>
+      </form>
+    </div>
+
+    <div class="screen" id="done" hidden>
+      <h3 tabindex="-1">You're booked</h3>
+      <div class="ticket">
+        <div class="tkTop">
+          <p class="tkInfo"><span class="tkLbl">Your appointment</span><strong id="doneName"></strong><span id="doneWhen"></span></p>
+          <span class="chrome tkPrice" id="donePrice"></span>
+        </div>
+      </div>
+    </div>
+
+    <p id="msg" role="status"></p>
+    <div class="stepnav">
+      <button type="button" id="back" hidden>Back</button>
+      <button type="button" id="again" hidden>Book another</button>
+    </div>
+  </section>
+
+  <section class="col last" aria-label="Visit and TikTok">
+    <div class="visit">
+      <h2>Visit</h2>
+      <p class="vdays" id="visitDays"></p>
+      <p class="vtime" id="hours"></p>
+      <p class="vcontact" id="contact" hidden></p>
+    </div>
+    <div class="tt" id="videos">
+      <h2 class="chrome">TikTok</h2>
+      <p>@mariocutsit</p>
+    </div>
+    <div class="phone">
+      <iframe src="https://www.tiktok.com/embed/@mariocutsit" title="TikTok videos from @mariocutsit" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="encrypted-media; fullscreen"></iframe>
+    </div>
+    <div class="socket follow"><a class="btn3d" href="https://www.tiktok.com/@mariocutsit" target="_blank" rel="noopener noreferrer">Follow on TikTok</a></div>
   </section>
 </main>
-<a class="btn3d floating" href="#book">Book now</a>
-<footer><div class="wrap">Mario Cuts · <a href="https://www.tiktok.com/@mariocutsit" target="_blank" rel="noopener noreferrer">TikTok</a> · <a href="/owner">Owner sign in</a></div></footer>
+<a class="btn3d floating away" href="#book">Book now</a>
+<footer class="col">
+  <div class="footline"><span>Mario Cuts</span><a href="/owner">Owner sign in</a></div>
+</footer>
 <script src="/press.js"></script>
 <script src="/scene.js"></script>
 <script src="/app.js"></script>
