@@ -66,13 +66,33 @@ function fillTicket(prefix, pick) {
 // ---- The calendar (dates are the shop's, so the maths is done in UTC) ----
 const utc = d => new Date(d + "T12:00:00Z");
 const iso = x => x.toISOString().slice(0, 10);
+const addDays = (d, n) => iso(new Date(utc(d).getTime() + n * 864e5));
+const dayText = (d, parts) => utc(d).toLocaleDateString("en-US", { ...parts, timeZone: "UTC" });
 const bookable = d => d >= config.today && d <= config.lastDay && config.openDays.includes(utc(d).getUTCDay()) && !(d === config.today && todayFull);
 function firstBookable() {
-  for (const x = utc(config.today); iso(x) <= config.lastDay; x.setUTCDate(x.getUTCDate() + 1)) if (bookable(iso(x))) return iso(x);
+  for (let d = config.today; d <= config.lastDay; d = addDays(d, 1)) if (bookable(d)) return d;
   return config.today;
 }
-function drawCalendar() {
-  if (!config) return;
+function dayButton(d, showMonth) {
+  const b = el("button", null, d === config.today ? "day today" : "day");
+  if (showMonth) b.append(el("span", dayText(d, { month: "short" }), "mo"));
+  b.append(String(Number(d.slice(8))));
+  b.type = "button"; b.dataset.date = d; b.disabled = !bookable(d);
+  b.setAttribute("aria-label", dayText(d, { weekday: "long", month: "long", day: "numeric" }) + (b.disabled ? ", not available" : ""));
+  b.setAttribute("aria-pressed", String(d === date));
+  b.onclick = () => pickDate(b);
+  return b;
+}
+// A short booking window (5 weeks or less) shows as one block of whole weeks.
+function weekCells() {
+  $("monthName").textContent = dayText(config.today, { month: "short", day: "numeric" }) + " – " + dayText(config.lastDay, { month: "short", day: "numeric" });
+  const from = addDays(config.today, -utc(config.today).getUTCDay()), to = addDays(config.lastDay, 6 - utc(config.lastDay).getUTCDay());
+  const cells = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) cells.push(dayButton(d, d === from || d.endsWith("-01")));
+  return cells;
+}
+// A longer window shows one month at a time, with arrows.
+function monthCells() {
   const shown = month || (date || firstBookable()).slice(0, 7);
   const [y, m] = shown.split("-").map(Number);
   const first = new Date(Date.UTC(y, m - 1, 1, 12)), length = new Date(Date.UTC(y, m, 0, 12)).getUTCDate();
@@ -83,15 +103,16 @@ function drawCalendar() {
   $("prevMonth").onclick = turn(-1);
   $("nextMonth").onclick = turn(1);
   const cells = Array.from({ length: first.getUTCDay() }, () => el("span"));
-  for (let n = 1; n <= length; n++) {
-    const d = shown + "-" + String(n).padStart(2, "0"), b = el("button", String(n), d === config.today ? "day today" : "day");
-    b.type = "button"; b.dataset.date = d; b.disabled = !bookable(d);
-    b.setAttribute("aria-label", utc(d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) + (b.disabled ? ", not available" : ""));
-    b.setAttribute("aria-pressed", String(d === date));
-    b.onclick = () => pickDate(b);
-    cells.push(b);
-  }
-  $("days").replaceChildren(...cells);
+  for (let n = 1; n <= length; n++) cells.push(dayButton(shown + "-" + String(n).padStart(2, "0"), false));
+  return cells;
+}
+function drawCalendar() {
+  if (!config) return;
+  const ahead = Math.round((utc(config.lastDay) - utc(config.today)) / 864e5);
+  const reach = ahead % 7 ? ahead + " days" : ahead === 7 ? "1 week" : ahead / 7 + " weeks";
+  $("aheadNote").textContent = "You can book up to " + reach + " ahead.";
+  $("prevMonth").hidden = $("nextMonth").hidden = ahead <= 35;
+  $("days").replaceChildren(...(ahead <= 35 ? weekCells() : monthCells()));
 }
 // Today can only be tapped while it still has an open time.
 async function checkToday() {

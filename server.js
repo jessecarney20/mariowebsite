@@ -257,7 +257,20 @@ async function handle(req, res) {
   }
   if (url.pathname.startsWith("/api/owner/")) {
     if (!isOwner(req)) return send(res, 401, { error: "Please sign in." });
-    if (route === "GET /api/owner/bookings") return send(res, 200, { now: shopNow(), bookings: bookings.map(({ cancelHash, userId, ...b }) => b) });
+    // "earned" records are all that is left of finished cuts after the list is cleared: a date and a price, for revenue.
+    if (route === "GET /api/owner/bookings") return send(res, 200, {
+      now: shopNow(),
+      bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ...b }) => b),
+      earned: bookings.filter(b => b.status === "earned").map(({ date, price }) => ({ date, price }))
+    });
+    if (route === "POST /api/owner/clear") {
+      const { confirm, resetRevenue } = await readJson(req);
+      if (confirm !== "CLEAR") return send(res, 400, { error: "Type CLEAR to confirm." });
+      const removed = bookings.filter(b => b.status !== "earned").length;
+      const paid = bookings.filter(b => b.status === "done" || b.status === "earned");
+      save(resetRevenue === true ? [] : paid.map(({ date, price }) => ({ status: "earned", date, price })));
+      return send(res, 200, { removed });
+    }
     if (route === "POST /api/owner/status") {
       const { id, status } = await readJson(req);
       if (!["done", "cancelled"].includes(status) || !bookings.some(b => b.id === id && b.status === "booked")) return send(res, 400, { error: "That booking cannot be changed." });

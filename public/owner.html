@@ -21,10 +21,29 @@
   </section>
   <section id="dash" hidden>
     <div class="row"><h2>Mario's bookings</h2><button id="logout">Sign out</button></div>
-    <div class="stats"><div class="box">Today<b id="sToday" class="chrome">0</b></div><div class="box">Upcoming<b id="sUp" class="chrome">0</b></div><div class="box">Upcoming value<b id="sValue" class="chrome">$0</b></div></div>
+    <h3>Revenue</h3>
+    <div class="stats money">
+      <div class="box">Today<b id="rToday">$0</b></div><div class="box">This week<b id="rWeek">$0</b></div>
+      <div class="box">This month<b id="rMonth">$0</b></div><div class="box">All time<b id="rAll">$0</b></div>
+    </div>
+    <p class="mute small">Counts appointments you've marked Done. Weeks start on Sunday.</p>
+    <div id="unmarked" class="box warn row" hidden><span id="unmarkedText"></span><button type="button" id="showUnmarked">Show them</button></div>
+    <h3>Appointments</h3>
+    <div class="stats"><div class="box">Today<b id="sToday">0</b></div><div class="box">Upcoming<b id="sUp">0</b></div><div class="box">Upcoming value<b id="sValue">$0</b></div></div>
     <label for="filter">Show</label>
     <select id="filter"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="open">Past, needs marking</option><option value="closed">Done and cancelled</option></select>
     <div id="list"></div>
+    <div class="clearArea">
+      <button type="button" id="clearStart">Clear all appointments</button>
+      <form id="clearForm" class="box warn" hidden>
+        <p id="clearWhat" tabindex="-1"></p>
+        <label for="clearWord">Type CLEAR to confirm</label>
+        <input id="clearWord" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <label class="check"><input type="checkbox" id="clearMoney">Also set revenue back to $0</label>
+        <div class="row"><button type="button" id="clearKeep">Keep them</button><button class="primary" id="clearGo" disabled>Remove all</button></div>
+      </form>
+      <p id="clearResult" role="status"></p>
+    </div>
     <h3>Help a customer who forgot their password</h3>
     <p class="mute">First make sure you're talking to the account holder, for example by calling the number on their account. A reset signs them out everywhere.</p>
     <form id="resetForm"><label for="resetEmail">Customer's email</label><input id="resetEmail" type="email" required><p><button>Create temporary password</button></p></form>

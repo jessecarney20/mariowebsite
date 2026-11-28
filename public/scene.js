@@ -1,4 +1,5 @@
 // The glossy 3D barber pole at the top, lit red from the left and blue from the right. Plain WebGL.
+// Visitors can grab it with a finger or a mouse and spin it around; it springs back when they let go.
 (() => {
   const cv = document.getElementById("pole3d");
   if (!cv) return;
@@ -58,24 +59,69 @@
   gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let px = 0, py = 0, frame = 0, onScreen = true;
+  const limit = (v, most) => Math.max(-most, Math.min(most, v));
+  let px = 0, py = 0, frame = 0, onScreen = true, before = 0;
+  let grab = null; // the finger or mouse that is holding the pole
+  let spun = 0, speed = 0; // how far it has been spun by hand, and how fast it is still turning
+  const at = { x: 0, y: 0, tip: 0 }, push = { x: 0, y: 0, tip: 0 }; // pulled away from rest, and springing back
+  function settle(secs) {
+    spun += speed * secs; speed *= Math.exp(-1.6 * secs);
+    for (const k in at) { push[k] += (-170 * at[k] - 13 * push[k]) * secs; at[k] += push[k] * secs; }
+  }
   function draw(ms) {
     frame = 0;
+    const secs = limit((ms - before) / 1000, 1 / 30); before = ms;
+    if (!still && !grab) settle(secs);
+    const bob = still ? 0 : -7 * (1 - Math.cos(ms / 1000 * Math.PI * 2 / 4.5)); // a slow float, up and down
+    cv.style.translate = at.x.toFixed(1) + "px " + (at.y + bob).toFixed(1) + "px";
+    cv.style.rotate = limit(at.x * .22 + px * 5, 15).toFixed(2) + "deg";
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
     if (w && h) {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.uniform1f(uT, still ? 0 : ms / 1000); gl.uniform1f(uX, .11 + py * .3); gl.uniform1f(uY, px * 1.2); gl.uniform1f(uA, w / h);
+      gl.uniform1f(uT, still ? 0 : ms / 1000); gl.uniform1f(uX, .11 + py * .3 + at.tip); gl.uniform1f(uY, px * 1.2 + spun); gl.uniform1f(uA, w / h);
       gl.drawArrays(gl.TRIANGLES, 0, data.length / 7);
     }
     if (!still && onScreen) frame = requestAnimationFrame(draw);
   }
   const wake = () => { if (!frame) frame = requestAnimationFrame(draw); };
-  if (!still) addEventListener("pointermove", e => { px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; }, { passive: true });
+  // On computers it also leans and turns a little to follow the mouse anywhere on the page.
+  const hasMouse = matchMedia("(hover: hover) and (pointer: fine)");
+  if (!still) addEventListener("pointermove", e => { if (hasMouse.matches && e.pointerType === "mouse" && !grab) { px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; } }, { passive: true });
+  // Grab it to spin it, tip it and pull it around. On a phone, swiping up or down on it still scrolls the page.
+  cv.addEventListener("pointerdown", e => {
+    if (grab || e.button !== 0) return;
+    if (e.pointerType === "mouse") e.preventDefault(); // no text highlighting while dragging
+    grab = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastTime: e.timeStamp, from: { ...at } };
+    speed = push.x = push.y = push.tip = 0;
+    cv.setPointerCapture(e.pointerId);
+    cv.classList.add("dragging");
+    wake();
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!grab || e.pointerId !== grab.id) return;
+    const step = (e.clientX - grab.lastX) * .02;
+    spun += step;
+    speed = limit(step / (Math.max(e.timeStamp - grab.lastTime, 8) / 1000), 22);
+    grab.lastX = e.clientX; grab.lastTime = e.timeStamp;
+    at.x = limit(grab.from.x + (e.clientX - grab.x) * .55, 60);
+    at.y = limit(grab.from.y + (e.clientY - grab.y) * .35, 30);
+    at.tip = limit(grab.from.tip + (e.clientY - grab.y) * .006, .5);
+    wake();
+  });
+  function letGo(e) {
+    if (!grab || e.pointerId !== grab.id) return;
+    if (still || e.timeStamp - grab.lastTime > 100) speed = 0; // held still before letting go: no fling
+    if (still) at.x = at.y = at.tip = 0;
+    grab = null;
+    cv.classList.remove("dragging");
+    wake();
+  }
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => cv.addEventListener(type, letGo));
   addEventListener("resize", wake);
   // Stop spinning while the pole is scrolled out of view, to save the phone's battery.
   if ("IntersectionObserver" in window) new IntersectionObserver(list => { onScreen = list[list.length - 1].isIntersecting; if (onScreen) wake(); }).observe(cv);
-  cv.addEventListener("webglcontextlost", () => { cancelAnimationFrame(frame); onScreen = false; flat(); });
+  cv.addEventListener("webglcontextlost", () => { cancelAnimationFrame(frame); onScreen = false; cv.style.translate = cv.style.rotate = ""; flat(); });
   wake();
 })();
 

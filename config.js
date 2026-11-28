@@ -11,6 +11,6 @@ module.exports = {
   openDays: [2, 3, 4, 5, 6],   // 0 = Sunday
   openHour: 9, closeHour: 18,  // 24-hour clock
   slotMinutes: 45,
-  daysAhead: 60,
+  daysAhead: 14,               // how far ahead people can book: 14 = two weeks
   maxActivePerPhone: 2
 };

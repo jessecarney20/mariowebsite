@@ -9,6 +9,11 @@ Then open http://localhost:3000
 
 ## Settings
 Services, prices, hours, phone and address: `config.js`.
+`daysAhead` in the same file is how far ahead customers can book or reschedule (14 = two weeks). Appointments already booked further out stay on the list.
+
+## Owner page
+- Revenue (today, this week from Sunday, this month, all time) counts appointments marked **Done**.
+- **Clear all appointments** removes every appointment, upcoming ones included, after you type CLEAR. Customers are not told, and it cannot be undone. For finished cuts only the date and price are kept, so revenue stays right, unless you tick "Also set revenue back to $0".
 
 | Variable | Value when hosted |
 |---|---|
