@@ -26,9 +26,13 @@ Services, prices, hours, phone and address: `config.js`.
 5. Test a booking, sign in at `/owner`, cancel it, restart the service and confirm records remain.
 6. Optional: buy a domain, add it as a custom domain in Render and set the DNS records Render shows.
 
+## Customer accounts
+Customers sign up at `/account` to see, reschedule and cancel bookings. Guest booking still works; guest bookings are not added to accounts.
+Emails are not verified and there is no email password reset. Mario can create a temporary password on `/owner`.
+
 ## Know the limits
 - Run one instance only. Bookings are stored in one file.
-- Back up `bookings.json`. It holds customer names and phone numbers, so keep it private. Delete old records you do not need.
+- Back up `bookings.json` and `users.json`. They hold customer details, so keep it private. Delete old records you do not need.
 - No text or email reminders. Phone numbers are not verified.
 - Request limits are basic; someone determined could still send fake bookings.
 - Restarting the server signs the owner out.

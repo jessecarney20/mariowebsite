@@ -32,10 +32,10 @@ $("form").onsubmit = async e => {
   $("submit").disabled = true; $("msg").textContent = "Saving...";
   const d = $("date").value, t = time;
   try {
-    const { cancelToken } = await api("/api/bookings", { service, date: d, time: t, name: $("name").value, phone: $("phone").value });
+    const { cancelToken, saved } = await api("/api/bookings", { service, date: d, time: t, name: $("name").value, phone: $("phone").value });
     history.replaceState(null, "", "#cancel=" + cancelToken);
     showCancel();
-    $("msg").textContent = "Booked: " + nice(d) + " at " + clock(t) + ". To cancel later, save the link now in your address bar.";
+    $("msg").textContent = "Booked: " + nice(d) + " at " + clock(t) + (saved ? ". You can change or cancel it under My account." : ". To cancel later, save the link now in your address bar.");
     time = null;
   } catch (x) { $("msg").textContent = x.message || "Your booking may not have been saved. Please call the shop."; }
   $("submit").disabled = false; loadTimes();
@@ -53,6 +53,12 @@ function showCancel() {
 }
 (async () => {
   showCancel();
+  api("/api/me").then(({ user }) => {
+    if (!user) return;
+    $("accountLink").textContent = "My account";
+    if (!$("name").value) $("name").value = user.name;
+    if (!$("phone").value) $("phone").value = user.phone;
+  }).catch(() => {});
   try {
     const c = await api("/api/config");
     c.services.forEach(s => {
