@@ -196,14 +196,16 @@ const FILES = {
   "/": ["index.html", "text/html"], "/owner": ["owner.html", "text/html"],
   "/style.css": ["style.css", "text/css"], "/app.js": ["app.js", "text/javascript"],
   "/owner.js": ["owner.js", "text/javascript"],
-  "/account": ["account.html", "text/html"], "/account.js": ["account.js", "text/javascript"], "/scene.js": ["scene.js", "text/javascript"]
+  "/account": ["account.html", "text/html"], "/account.js": ["account.js", "text/javascript"], "/scene.js": ["scene.js", "text/javascript"],
+  "/press.js": ["press.js", "text/javascript"], "/favicon.svg": ["favicon.svg", "image/svg+xml"],
+  "/favicon.ico": ["favicon.ico", "image/x-icon"], "/icon-180.png": ["icon-180.png", "image/png"]
 };
 
 async function handle(req, res) {
   const url = new URL(req.url, "http://x"), route = req.method + " " + url.pathname, ip = clientIp(req);
   if (req.method === "GET" && Object.hasOwn(FILES, url.pathname)) {
     const [name, type] = FILES[url.pathname];
-    res.writeHead(200, { ...SECURITY, "Content-Type": type + "; charset=utf-8" });
+    res.writeHead(200, { ...SECURITY, "Content-Type": /^text\/|svg/.test(type) ? type + "; charset=utf-8" : type });
     return res.end(fs.readFileSync(path.join(__dirname, "public", name)));
   }
   if (/^\/api\/(me|signup|login|logout|my\/[a-z]+)$/.test(url.pathname)) return account(route, req, res, ip);

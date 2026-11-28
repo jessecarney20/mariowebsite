@@ -41,9 +41,7 @@ body{background:radial-gradient(ellipse at 80% 0,#4a1d17 0,transparent 55%),var(
 .hero{display:grid;grid-template-columns:1.4fr 1fr;align-items:center;gap:12px}
 #pole3d{width:100%;height:440px;display:block;filter:drop-shadow(0 0 34px rgba(217,164,65,.28))}
 .hero h1{text-shadow:1px 1px 0 var(--red),2px 2px 0 var(--red),3px 3px 0 #7c1913,4px 4px 0 #7c1913,5px 5px 0 #4d100c,10px 12px 18px #000}
-.hero>div>a,.primary{box-shadow:0 5px 0 #6d1511,0 10px 20px #0008}
-.hero>div>a:active,.primary:active{transform:translateY(4px);box-shadow:0 1px 0 #6d1511}
-.svc{transform-style:preserve-3d;box-shadow:0 8px 18px #0007;transition:transform .15s,background .2s}
+.svc{transform-style:preserve-3d}
 .box{box-shadow:0 10px 24px #0005}
 @media (max-width:640px){.hero{grid-template-columns:1fr}#pole3d{height:300px}}
 footer a{color:var(--cream)}
@@ -51,15 +49,19 @@ footer a{color:var(--cream)}
 #signedIn input+select,#signedIn select+button{margin-top:8px}
 
 /* 3D buttons, motion and TikTok */
-button,.navlink,.btn3d{box-shadow:0 5px 0 #0b0907,0 9px 16px #0008;transition:transform .12s,box-shadow .12s,background .2s,border-color .2s}
-button:hover:not(:disabled),.navlink:hover,.btn3d:hover{transform:translateY(-2px);box-shadow:0 7px 0 #0b0907,0 14px 22px #0009}
-button:active:not(:disabled),.navlink:active,.btn3d:active{transform:translateY(4px);box-shadow:0 1px 0 #0b0907}
+button,.navlink,.btn3d{--edge:#0b0907;box-shadow:0 6px 0 var(--edge),0 10px 18px #0008;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s,translate .55s cubic-bezier(.3,2.5,.4,1),scale .55s cubic-bezier(.3,2.5,.4,1),box-shadow .25s,filter .25s,background .2s,border-color .2s}
+button,.navlink{position:relative;overflow:hidden}
+.navlink{display:inline-block}
+button.primary,.btn3d,button[aria-pressed="true"]{--edge:#5e130f}
+button:hover:not(:disabled),.navlink:hover,.btn3d:hover{transform:translateY(-2px);box-shadow:0 8px 0 var(--edge),0 15px 24px #0009}
 button:disabled{box-shadow:none}
+/* A chosen service or time stays pushed in */
+button[aria-pressed="true"]:not(:disabled){translate:0 4px;box-shadow:0 2px 0 var(--edge),inset 0 5px 12px #0007}
+/* Pushed: the button drops into its base (press.js keeps it in on quick taps), then springs back */
+button.pressed.pressed,.navlink.pressed,.btn3d.pressed,button:active:not(:disabled),.navlink:active,.btn3d:active{transform:none;translate:0 6px;scale:.94;box-shadow:0 0 0 var(--edge),inset 0 7px 16px #000b;filter:brightness(.85);transition:translate .06s ease-out,scale .06s ease-out,box-shadow .06s,filter .06s}
+.ripple{position:absolute;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff0 38%,#fffb 60%,#fff0 71%)}
 .times{padding-bottom:8px}
-.btn3d,.hero>div>p>a{display:inline-block;position:relative;overflow:hidden;padding:13px 26px;border-radius:10px;background:linear-gradient(#df3a30,#a51f18);color:#fff;text-decoration:none;font-weight:600;box-shadow:0 6px 0 #5e130f,0 12px 22px #0009}
-.btn3d:hover{box-shadow:0 8px 0 #5e130f,0 18px 28px #000a}
-.btn3d:active{box-shadow:0 1px 0 #5e130f}
-.btn3d.alt{background:linear-gradient(#f0c35f,#c18a24);color:#1b1307;box-shadow:0 6px 0 #6e4e12,0 12px 22px #0009}
+.btn3d,.hero>div>p>a{display:inline-block;position:relative;overflow:hidden;padding:13px 26px;border-radius:10px;background:linear-gradient(#df3a30,#a51f18);color:#fff;text-decoration:none;font-weight:600}
 .btn3d::after,.primary::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,#fff6,transparent);transform:skewX(-20deg)}
 .primary{position:relative;overflow:hidden}
 .heroBtns{display:flex;gap:16px;flex-wrap:wrap}
@@ -83,6 +85,7 @@ section{scroll-margin-top:16px}
   .ticker:hover>div{animation-play-state:paused}
   #pole3d{animation:float 4.5s ease-in-out infinite}
   .btn3d::after,.primary:not(:disabled)::after{animation:shine 3.2s ease-in-out infinite}
+  .ripple{animation:ripple .65s ease-out forwards}
   .hero h1{animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
   .reveal{opacity:0;transform:perspective(900px) rotateX(18deg) translateY(50px)}
   .reveal{transition:opacity .7s,transform .7s}
@@ -92,6 +95,7 @@ section{scroll-margin-top:16px}
 @keyframes slide{to{transform:translateX(-50%)}}
 @keyframes float{50%{translate:0 -14px}}
 @keyframes shine{0%,55%{left:-60%}100%{left:140%}}
+@keyframes ripple{from{scale:0;opacity:.9}to{scale:1;opacity:0}}
 @keyframes rise{from{opacity:0;transform:perspective(800px) rotateX(-55deg) translateY(30px)}}
 @media (max-width:480px){header .navlink{padding:8px 10px;font-size:.9rem}}
 html,body{overflow-x:clip}main{overflow-x:clip;padding-bottom:4px}
