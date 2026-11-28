@@ -1,0 +1,34 @@
+# Mario Cuts
+
+Booking website for one barber. Owner page: `/owner`. No packages to install. Needs Node 22+.
+
+## Run on your computer
+macOS / Linux:  `OWNER_PASSWORD='choose-a-long-password' npm start`
+Windows PowerShell:  `$env:OWNER_PASSWORD='choose-a-long-password'; npm start`
+Then open http://localhost:3000
+
+## Settings
+Services, prices, hours, phone and address: `config.js`.
+
+| Variable | Value when hosted |
+|---|---|
+| OWNER_PASSWORD | Long, unique password (12+ characters). Never put it in the code. |
+| SHOP_TZ | Shop time zone, default America/Chicago |
+| NODE_ENV | production (sign-in cookie then requires HTTPS) |
+| DATA_DIR | Folder on a persistent disk, e.g. /var/data |
+| TRUST_PROXY | 1 behind the host's proxy |
+
+## Put it online (Render example)
+1. Create a private GitHub repository and upload these files (not `data/`).
+2. In Render, create a Web Service from that repository. Build command: `npm install`. Start command: `npm start`.
+3. Choose a paid instance. Add a persistent disk mounted at `/var/data`.
+4. Add the variables above, then deploy.
+5. Test a booking, sign in at `/owner`, cancel it, restart the service and confirm records remain.
+6. Optional: buy a domain, add it as a custom domain in Render and set the DNS records Render shows.
+
+## Know the limits
+- Run one instance only. Bookings are stored in one file.
+- Back up `bookings.json`. It holds customer names and phone numbers, so keep it private. Delete old records you do not need.
+- No text or email reminders. Phone numbers are not verified.
+- Request limits are basic; someone determined could still send fake bookings.
+- Restarting the server signs the owner out.
