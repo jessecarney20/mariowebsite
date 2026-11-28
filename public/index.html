@@ -9,12 +9,14 @@
 </head>
 <body>
 <div class="pole" aria-hidden="true"></div>
-<header><div class="wrap"><div class="logo">Mario Cuts</div><a class="navlink" id="accountLink" href="/account">Sign in / Sign up</a></div></header>
+<header><div class="wrap"><div class="logo">Mario Cuts</div><nav><a class="navlink" href="https://www.tiktok.com/@mariocutsit" target="_blank" rel="noopener noreferrer">TikTok</a><a class="navlink" id="accountLink" href="/account">Sign in / Sign up</a></nav></div></header>
 <main class="wrap">
   <div class="hero">
-    <div><h1>Sharp cuts.<br>Mario's chair.</h1><p>Pick a service, choose a time and book your seat with Mario.</p><a href="#book">Book a cut</a></div>
+    <div class="floor" aria-hidden="true"></div>
+    <div><h1>Sharp cuts.<br>Mario's chair.</h1><p>Pick a service, choose a time and book your seat with Mario.</p><p class="heroBtns"><a class="btn3d" href="#book">Book a cut</a><a class="btn3d alt" href="#videos">Watch videos</a></p></div>
     <canvas id="pole3d" aria-hidden="true"></canvas>
   </div>
+  <div class="ticker" aria-hidden="true"><div><span>FRESH CUTS ✦ BEARD TRIMS ✦ BOOK ONLINE ✦ MARIO CUTS ✦ </span><span>FRESH CUTS ✦ BEARD TRIMS ✦ BOOK ONLINE ✦ MARIO CUTS ✦ </span></div></div>
   <section id="cancelBox" class="box" hidden><h2>Your booking</h2><p id="cancelText">Need to cancel? Save this page's link to come back to it.</p><button id="cancelBtn">Cancel this booking</button></section>
   <section id="book">
     <h2>1. Pick a service</h2><div class="grid" id="services"></div>
@@ -28,9 +30,17 @@
     </form>
     <p id="msg" role="status"></p>
   </section>
+  <section id="videos">
+    <h2>Watch Mario on TikTok</h2>
+    <p class="mute">@mariocutsit</p>
+    <div class="phone"><iframe src="https://www.tiktok.com/embed/@mariocutsit" title="TikTok videos from @mariocutsit" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="encrypted-media; fullscreen"></iframe></div>
+    <p class="center">Videos not showing? Open TikTok with the button below.</p>
+    <p class="center"><a class="btn3d" href="https://www.tiktok.com/@mariocutsit" target="_blank" rel="noopener noreferrer">Follow on TikTok</a></p>
+  </section>
   <section><h2>Visit</h2><p id="hours"></p><p id="contact"></p></section>
 </main>
-<footer><div class="wrap">Mario Cuts · <a href="/owner">Owner sign in</a></div></footer>
+<a class="btn3d floating" href="#book">Book now</a>
+<footer><div class="wrap">Mario Cuts · <a href="https://www.tiktok.com/@mariocutsit" target="_blank" rel="noopener noreferrer">TikTok</a> · <a href="/owner">Owner sign in</a></div></footer>
 <script src="/scene.js"></script>
 <script src="/app.js"></script>
 </body>

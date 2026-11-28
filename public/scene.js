@@ -70,3 +70,13 @@
     });
   }
 })();
+
+// Sections flip into view as you scroll; the floating button hides near the booking form.
+(() => {
+  if (!("IntersectionObserver" in window)) return;
+  const watch = new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); watch.unobserve(e.target); } }), { rootMargin: "0px 0px -40px" });
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    document.querySelectorAll("main section").forEach(s => { s.classList.add("reveal"); watch.observe(s); });
+  const button = document.querySelector(".floating"), book = document.getElementById("book");
+  if (button && book) new IntersectionObserver(([e]) => button.classList.toggle("away", e.isIntersecting)).observe(book);
+})();

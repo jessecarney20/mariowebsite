@@ -176,7 +176,7 @@ async function account(route, req, res, ip) {
 
 const SECURITY = {
   "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
-  "Content-Security-Policy": "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+  "Content-Security-Policy": "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://www.tiktok.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
 function send(res, code, body, headers = {}) {
   res.writeHead(code, { ...SECURITY, "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
