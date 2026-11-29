@@ -228,7 +228,7 @@ const SECURITY = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   // On the live site, browsers must always use the encrypted https address.
   ...(PROD ? { "Strict-Transport-Security": "max-age=31536000" } : {}),
-  "Content-Security-Policy": "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://www.tiktok.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+  "Content-Security-Policy": "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://www.tiktok.com https://www.instagram.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
 function send(res, code, body, headers = {}) {
   res.writeHead(code, { ...SECURITY, "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
