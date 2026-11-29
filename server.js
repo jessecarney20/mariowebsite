@@ -217,7 +217,8 @@ const FILES = {
   "/account": ["account.html", "text/html"], "/account.js": ["account.js", "text/javascript"], "/scene.js": ["scene.js", "text/javascript"],
   "/press.js": ["press.js", "text/javascript"], "/favicon.svg": ["favicon.svg", "image/svg+xml"],
   "/favicon.ico": ["favicon.ico", "image/x-icon"], "/icon-180.png": ["icon-180.png", "image/png"],
-  "/chair.png": ["chair.png", "image/png"], "/pay.js": ["pay.js", "text/javascript"]
+  "/chair.png": ["chair.png", "image/png"], "/pay.js": ["pay.js", "text/javascript"],
+  "/leather.jpg": ["leather.jpg", "image/jpeg"], "/tilt.js": ["tilt.js", "text/javascript"]
 };
 
 async function handle(req, res) {
