@@ -198,7 +198,8 @@ const FILES = {
   "/owner.js": ["owner.js", "text/javascript"],
   "/account": ["account.html", "text/html"], "/account.js": ["account.js", "text/javascript"], "/scene.js": ["scene.js", "text/javascript"],
   "/press.js": ["press.js", "text/javascript"], "/favicon.svg": ["favicon.svg", "image/svg+xml"],
-  "/favicon.ico": ["favicon.ico", "image/x-icon"], "/icon-180.png": ["icon-180.png", "image/png"]
+  "/favicon.ico": ["favicon.ico", "image/x-icon"], "/icon-180.png": ["icon-180.png", "image/png"],
+  "/chair.png": ["chair.png", "image/png"]
 };
 
 async function handle(req, res) {
