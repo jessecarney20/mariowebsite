@@ -44,6 +44,9 @@ h3{margin:28px 0 12px;font:italic 700 27px/1.2 var(--serif);text-shadow:var(--ra
 .col.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;width:calc(100% - 32px);margin-top:10px;margin-bottom:12px;padding:6px 8px 6px 20px;border:2px solid #e8335a;border-radius:36px;background:var(--hide);box-shadow:var(--cushion)}
 .brand{display:flex;align-items:center;gap:10px;font:italic 700 23px/1 var(--serif);white-space:nowrap;text-decoration:none;text-shadow:0 2px 0 rgba(0,0,0,.6)}
 
+.topLinks{display:flex;gap:8px;margin-left:auto}
+.topLinks .navlink{padding-left:16px;padding-right:16px}
+
 /* Buttons: black enamel in a chrome rim, sitting up on an edge */
 button,.navlink,.btn3d{position:relative;overflow:hidden;border:0;color:var(--text);cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:translate .55s cubic-bezier(.3,2.5,.4,1),scale .55s cubic-bezier(.3,2.5,.4,1),box-shadow .3s,filter .25s,background .25s}
 button,.navlink{min-height:44px;padding:9px 20px;border-radius:999px;background:linear-gradient(180deg,#2a2c36,#07080b 60%,#171820);box-shadow:inset 0 0 0 2px #cfd4df,0 4px 0 #4d515d,0 8px 10px rgba(0,0,0,.6);font:500 16px/1.25 var(--sans)}
@@ -108,6 +111,7 @@ button.pressed,.navlink.pressed,.btn3d.pressed,button:active:not(:disabled),.nav
 .svc{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:6px 10px 6px 18px;border:2px solid #e8335a;border-radius:24px;background:var(--hide);box-shadow:var(--cushion);text-align:left}
 .svc::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff,#bcc2cf 32%,#333641 70%,#8f93a0);box-shadow:0 0 0 4px rgba(0,0,0,.32),0 3px 4px 3px rgba(0,0,0,.35)}
 .svc .what{flex:1;font:italic 700 22px/1.2 var(--serif);text-shadow:0 2px 2px rgba(0,0,0,.6)}
+.svc .len{display:block;margin-top:1px;color:#ffdde2;font:500 13px/1.25 var(--sans)}
 .svc .cost{flex:none;display:grid;place-items:center;width:56px;height:56px;border:3px solid #d9dde6;border-radius:50%;background:radial-gradient(circle at 40% 25%,#31333e,#050507 70%);box-shadow:0 3px 0 #4d515d,0 6px 8px rgba(0,0,0,.55);font:900 18px/1 var(--serif);font-variant-numeric:tabular-nums}
 .svc[aria-pressed="true"]:not(:disabled){border-color:#fff;background:var(--lacquer);box-shadow:var(--sunk)}
 /* Calendar: a black enamel plate in a chrome frame, with chrome keys for the open days */
@@ -129,6 +133,9 @@ button.pressed,.navlink.pressed,.btn3d.pressed,button:active:not(:disabled),.nav
 .times button:disabled{opacity:1;color:var(--off);border-color:#2b2d36;background:#0b0c10;box-shadow:inset 0 4px 8px #000;text-decoration:line-through}
 .times button[aria-pressed="true"]:not(:disabled){border-color:#fff;background:var(--lacquer);box-shadow:var(--sunk)}
 @media (min-width:480px){.times{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.times.many{grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 8px}
+.times.many button{min-height:46px;border-radius:15px;font-size:14px}
+@media (max-width:360px){.times.many{grid-template-columns:repeat(3,minmax(0,1fr))}}
 label{display:block;margin:16px 0 7px;color:var(--mute);font-size:15px;font-weight:500;text-shadow:var(--on-wall)}
 input,select{display:block;width:100%;max-width:420px;height:56px;padding:0 20px;border:1px solid #8a90a0;border-radius:16px;background:#030204;box-shadow:inset 0 5px 10px #000;color:var(--text);font:500 17px var(--sans);color-scheme:dark}
 .booking label:first-child{margin-top:0}
@@ -166,21 +173,32 @@ input,select{display:block;width:100%;max-width:420px;height:56px;padding:0 20px
 .cancel h2{margin-bottom:6px;font-size:28px}
 .cancel p{margin:0 0 14px}
 
-/* Visit and TikTok */
-.last{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"visit" "tt" "frame" "follow";justify-items:center;row-gap:22px;padding-top:56px;padding-bottom:40px;text-align:center}
+/* Visit and social */
+.last{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"visit" "tt" "panels";justify-items:center;row-gap:22px;padding-top:56px;padding-bottom:40px;text-align:center}
 .visit{grid-area:visit;width:100%;max-width:380px;padding:18px 20px 22px;border:2px solid #e8335a;border-radius:30px;background:var(--hide);box-shadow:var(--cushion),var(--sidelight)}
 .visit h2{margin-bottom:8px}
 .visit p{margin:0}
 .visit .vdays{font:700 27px/1.25 var(--serif)}
-.visit .vtime{margin-top:6px;font-size:21px}
+.visit .vtime{margin-top:2px;font-size:20px}
+#visitHours .vtime+.vdays{margin-top:14px}
+.visit .vclosed{margin-top:12px;font-weight:500}
 .visit .vpay{margin-top:8px;color:#ffdde2}
 .visit .vcontact{display:flex;flex-direction:column;gap:4px;margin-top:14px;color:var(--mute)}
-.tt{grid-area:tt;padding-top:30px;scroll-margin-top:16px}
-.tt h2{margin:0;padding:0 8px;font:italic 900 62px/1.15 var(--serif)}
-.tt p{margin:6px 0 0;font-size:18px;font-weight:500;text-shadow:var(--on-wall)}
-.phone{grid-area:frame;align-self:center;width:100%;max-width:360px;padding:9px;border-radius:46px;background:linear-gradient(145deg,#f4f5f8,#666c7a 17%,#0d0e12 44%,#7d8393 79%,#eef0f4);box-shadow:-22px 0 60px -14px rgba(255,20,56,.6),22px 0 60px -14px rgba(32,82,255,.65),0 6px 0 #25272f,0 30px 50px rgba(0,0,0,.7)}
+.tt{grid-area:tt;width:100%;max-width:360px;padding-top:30px;scroll-margin-top:16px}
+.tt h2{margin:0 0 14px;padding:0 8px;font:italic 900 62px/1.15 var(--serif)}
+/* The two tabs sit in one chrome-rimmed bar. The open one lights up red. */
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:6px;border-radius:999px;background:var(--bezel);box-shadow:var(--plate),var(--sidelight)}
+.tabs button{min-height:48px;padding:6px 8px;background:#0a0a0f;box-shadow:inset 0 4px 8px #000;font-weight:600;font-size:17px}
+.tabs button[aria-selected="true"]{background:var(--lacquer);box-shadow:var(--puff),0 0 18px 2px rgba(255,30,70,.7)}
+.panels{grid-area:panels;display:flex;justify-content:center;width:100%;align-self:center}
+.panel{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;max-width:360px}
+.panel .handle{margin:0;font-size:18px;font-weight:500;overflow-wrap:anywhere;text-shadow:var(--on-wall)}
+.phone{width:100%;padding:9px;border-radius:46px;background:linear-gradient(145deg,#f4f5f8,#666c7a 17%,#0d0e12 44%,#7d8393 79%,#eef0f4);box-shadow:-22px 0 60px -14px rgba(255,20,56,.6),22px 0 60px -14px rgba(32,82,255,.65),0 6px 0 #25272f,0 30px 50px rgba(0,0,0,.7)}
 .phone iframe{display:block;width:100%;height:560px;border:0;border-radius:38px;background:#000}
-.follow{grid-area:follow;margin-top:6px}
+.insta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:380px;padding:24px;border-radius:38px;background:radial-gradient(70% 55% at 0% 55%,rgba(255,20,70,.4),transparent 70%),radial-gradient(70% 55% at 100% 55%,rgba(40,90,255,.45),transparent 70%),#05050a}
+.insta img{display:block;width:80%;max-width:250px;height:auto}
+.insta p{max-width:22ch;margin:0;font:italic 700 22px/1.3 var(--serif)}
+.follow{margin-top:6px}
 .follow .btn3d{min-width:250px}
 footer.col{padding-bottom:36px}
 .footline{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:16px 4px 0;color:var(--mute);font-size:15px;text-shadow:var(--on-wall)}
@@ -241,7 +259,8 @@ footer.page{padding-top:12px}
 .gotForm button{margin-bottom:6px}
 
 /* Small phones */
-@media (max-width:360px){.brand{font-size:20px}.top .navlink{padding:9px 14px;font-size:15px}.cal{padding-left:5px;padding-right:5px}.week,.days{column-gap:3px}.stepbar{gap:6px}.stats{gap:8px}.stats .box{font-size:13px}.svc{gap:10px;padding-left:14px}.svc .what{font-size:20px}}
+@media (max-width:440px){.brand{font-size:20px}.col.top{padding-left:14px;gap:6px}.topLinks{gap:6px}.top .navlink,.topLinks .navlink{padding:9px 11px;font-size:15px}}
+@media (max-width:360px){.brand{font-size:17px}.col.top{padding-left:10px;padding-right:6px;gap:5px}.topLinks{gap:5px}.top .navlink,.topLinks .navlink{padding:9px 8px;font-size:13px}.cal{padding-left:5px;padding-right:5px}.week,.days{column-gap:3px}.stepbar{gap:6px}.stats{gap:8px}.stats .box{font-size:13px}.svc{gap:10px;padding-left:14px}.svc .what{font-size:20px}}
 /* Short phones: shrink the chair so "Book a cut" stays on the first screen */
 @media (max-width:699px) and (max-height:760px){.chair3d{height:clamp(185px,34svh,290px)}.foot{gap:10px;margin-top:-2px}.foot .tag{font-size:23px}}
 @media (max-width:699px){footer.col:not(.page){padding-bottom:104px}}
@@ -259,7 +278,7 @@ footer.page{padding-top:12px}
   .cta{grid-column:2;grid-row:1/3;align-self:center}
   .foot .hrs{grid-column:3;grid-row:1/3;align-self:center;justify-self:start;text-align:left}
   .col.booking{padding-top:6vh}
-  .last{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr auto auto auto 1fr;grid-template-areas:". frame" "visit frame" "tt frame" "follow frame" ". frame";column-gap:40px}
+  .last{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr auto auto 1fr;grid-template-areas:". panels" "visit panels" "tt panels" ". panels";column-gap:40px}
   .tt{padding-top:22px}
   .phone iframe{height:clamp(460px,76svh,560px)}
   .btn3d.floating{display:none}

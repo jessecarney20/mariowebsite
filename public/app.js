@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const clock = t => { const [h, m] = t.split(":").map(Number); return ((h % 12) || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+const lasts = n => n === 60 ? "1 hour" : n + " min";
 const nice = d => new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
 async function api(url, body) {
@@ -52,6 +53,13 @@ function later(n) {
   clearTimeout(waiting);
   waiting = setTimeout(() => { if (ready(n)) go(n); }, 320);
 }
+// Open times depend on how long the service takes, so a new choice starts the time over.
+function newService(id) {
+  service = id; time = null; drawn = ""; request++; todayFull = false;
+  $("times").replaceChildren(); $("dayNote").textContent = "";
+  if (date) loadTimes();
+}
+const timesUrl = d => "/api/times?date=" + encodeURIComponent(d) + (service ? "&service=" + encodeURIComponent(service) : "");
 function restart(quiet) {
   service = date = time = month = null; drawn = ""; request++;
   mark($("services"), null); $("times").replaceChildren(); $("dayNote").textContent = "";
@@ -60,6 +68,7 @@ function restart(quiet) {
 function fillTicket(prefix, pick) {
   const s = config && config.services.find(x => x.id === pick.service);
   $(prefix + "Name").textContent = s ? s.name : "";
+  $(prefix + "Lbl").textContent = s ? "Your appointment, " + lasts(s.minutes) : "Your appointment";
   $(prefix + "Price").textContent = s ? "$" + s.price : "";
   $(prefix + "When").textContent = pick.date && pick.time ? nice(pick.date) + " at " + clock(pick.time) : "";
 }
@@ -118,8 +127,10 @@ function drawCalendar() {
 // Today can only be tapped while it still has an open time.
 async function checkToday() {
   if (!config) return;
+  const asked = service;
   try {
-    const { times } = await api("/api/times?date=" + config.today);
+    const { times } = await api(timesUrl(config.today));
+    if (asked !== service) return;
     const full = !times.some(x => x.open);
     if (full !== todayFull) { todayFull = full; if (step === 2) drawCalendar(); }
   } catch { /* the time step reports loading problems */ }
@@ -140,14 +151,16 @@ async function loadTimes() {
   if (!date || sending) return;
   const mine = ++request, d = date;
   let times;
-  try { ({ times } = await api("/api/times?date=" + encodeURIComponent(d))); }
+  try { ({ times } = await api(timesUrl(d))); }
   catch { if (mine === request) $("dayNote").textContent = "Times could not be loaded. Please refresh."; return; }
   if (mine !== request) return;
   const open = times.filter(x => x.open).map(x => x.time);
+  const picked = config && config.services.find(x => x.id === service);
   $("dayNote").textContent = !times.length ? "The shop is not taking bookings that day. Choose another date."
-    : open.length ? nice(d) : nice(d) + " is fully booked. Choose another date.";
+    : open.length ? nice(d) + (picked ? " · " + picked.name + " takes " + lasts(picked.minutes) : "") : nice(d) + " is fully booked. Choose another date.";
   // Rebuild the buttons only when something changed, so a refresh never interrupts a tap or moves the keyboard.
   const latest = d + JSON.stringify(times);
+  $("times").classList.toggle("many", times.length > 12); // short services have more start times
   if (latest !== drawn) {
     drawn = latest;
     $("times").replaceChildren(...times.map(x => {
@@ -262,11 +275,46 @@ function hourText(hour) {
   const all = Math.round(hour * 60), h = Math.floor(all / 60), m = all % 60;
   return ((h % 12) || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h % 24 < 12 ? " AM" : " PM");
 }
+// The Social tabs: one page shows at a time. Arrow keys move between them.
+const TABS = [$("tabTikTok"), $("tabInstagram")];
+function showTab(tab) {
+  TABS.forEach(t => {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute("aria-controls")).hidden = !on;
+  });
+}
+TABS.forEach((t, i) => {
+  t.onclick = () => showTab(t);
+  t.onkeydown = e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const next = TABS[(i + 1) % TABS.length];
+    showTab(next); next.focus();
+  };
+});
+// On wide screens the whole section fits side by side; on phones, start at the tabs.
+$("socialLink").onclick = e => { e.preventDefault(); $(matchMedia("(min-width: 700px)").matches ? "social" : "videos").scrollIntoView({ block: "start" }); };
+
+// Open days that share the same hours, in week order: [{ days: "Tuesday to Thursday", hours: "10 AM to 6 PM" }, ...]
+function weekHours(c) {
+  const groups = [];
+  [...new Set(c.openDays)].sort((a, b) => a - b).forEach(day => {
+    const [open, close] = (c.dayHours || {})[day] || [c.openHour, c.closeHour];
+    const hours = hourText(open) + " to " + hourText(close), last = groups[groups.length - 1];
+    if (last && last.hours === hours) last.list.push(day); else groups.push({ hours, list: [day] });
+  });
+  return groups.map(g => ({ hours: g.hours, days: dayRange(g.list) }));
+}
 function describeShop(c) {
-  const days = dayRange(c.openDays), hours = hourText(c.openHour) + " to " + hourText(c.closeHour);
-  $("heroHours").replaceChildren(el("span", "Open " + (days === "Every day" ? "every day" : days)), el("span", hours));
-  $("visitDays").textContent = days;
-  $("hours").textContent = hours;
+  const week = weekHours(c);
+  // One set of hours reads as "Open Tuesday to Saturday / 9 AM to 6 PM". More than one gets a line each.
+  $("heroHours").replaceChildren(...(week.length === 1
+    ? [el("span", "Open " + (week[0].days === "Every day" ? "every day" : week[0].days)), el("span", week[0].hours)]
+    : week.map(g => el("span", g.days + ", " + g.hours))));
+  $("visitHours").replaceChildren(...week.flatMap(g => [el("p", g.days, "vdays"), el("p", g.hours, "vtime")]));
+  const shut = [0, 1, 2, 3, 4, 5, 6].filter(day => !c.openDays.includes(day)).sort((a, b) => (a || 7) - (b || 7));
+  $("closedDays").textContent = shut.length ? "Closed " + dayRange(shut).replace(/^(Sunday) and (Monday)$/, "$1 and $2") : "";
   const lines = [];
   if (c.shop.address) lines.push(el("span", c.shop.address));
   if (c.shop.phone) { const a = el("a", c.shop.phone); a.href = "tel:" + c.shop.phone.replace(/[^\d+]/g, ""); lines.push(a); }
@@ -287,8 +335,9 @@ function describeShop(c) {
     if (config.venmo) $("visitPay").textContent = "Pay by card or cash at the shop, or ahead with Venmo if you like.";
     $("services").replaceChildren(...config.services.map(s => {
       const b = el("button", null, "svc"); b.type = "button"; b.setAttribute("aria-pressed", "false");
-      b.append(el("span", s.name, "what"), el("span", "$" + s.price, "cost"));
-      b.onclick = () => { service = s.id; mark($("services"), b); paintSteps(); $("msg").textContent = ""; later(2); };
+      const what = el("span", s.name, "what"); what.append(el("small", lasts(s.minutes), "len"));
+      b.append(what, el("span", "$" + s.price, "cost"));
+      b.onclick = () => { if (service !== s.id) newService(s.id); mark($("services"), b); paintSteps(); $("msg").textContent = ""; later(2); };
       return b;
     }));
     describeShop(config);

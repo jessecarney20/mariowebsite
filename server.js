@@ -3,6 +3,7 @@ const http = require("http"), fs = require("fs"), path = require("path"), crypto
 const cfg = require("./config");
 
 const PASSWORD = process.env.OWNER_PASSWORD || "";
+if (cfg.services.some(s => !(Number.isInteger(s.minutes) && s.minutes >= 5))) { console.error("config.js: give every service its minutes."); process.exit(1); }
 if (PASSWORD.length < 12) { console.error("Set OWNER_PASSWORD to at least 12 characters."); process.exit(1); }
 const TZ = process.env.SHOP_TZ || "America/Chicago";
 const PROD = process.env.NODE_ENV === "production";
@@ -29,17 +30,44 @@ function shopNow() {
 const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const pad = n => String(n).padStart(2, "0");
 const isFuture = (d, t) => { const n = shopNow(); return d + t > n.date + n.time; };
-function allTimes() {
-  const out = [];
-  for (let m = cfg.openHour * 60; m + cfg.slotMinutes <= cfg.closeHour * 60; m += cfg.slotMinutes) out.push(pad(Math.floor(m / 60)) + ":" + pad(m % 60));
+// ---- Appointment times. Each service takes its own number of minutes (config.js). ----
+// A day's opening and closing time, in minutes. config.js can give some days different hours.
+const hoursOn = d => ((cfg.dayHours || {})[new Date(d + "T12:00:00Z").getUTCDay()] || [cfg.openHour, cfg.closeHour]).map(h => Math.round(h * 60));
+const toMinutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+const toTime = m => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
+// Bookings made before lengths were saved get their service's length.
+const lengthOf = b => b.minutes || (cfg.services.find(s => s.name === b.service) || {}).minutes || 45;
+// The parts of a day already booked, in order. "skip" leaves out a booking that is being moved.
+const busy = (d, skip) => bookings.filter(b => b !== skip && b.time && b.status !== "cancelled" && b.date === d)
+  .map(b => [toMinutes(b.time), toMinutes(b.time) + lengthOf(b)]).sort((a, b) => a[0] - b[0]);
+// Start times for an appointment this long. They run back to back from opening time and from the end of each booking,
+// so appointments never overlap, never run past closing, and leave no needless gaps.
+function openTimes(d, minutes, skip) {
+  const out = [], [open, close] = hoursOn(d);
+  let free = open;
+  for (const [start, end] of busy(d, skip).concat([[close, close]])) {
+    for (let t = free; t + minutes <= Math.min(start, close); t += minutes) out.push(toTime(t));
+    free = Math.max(free, end);
+  }
   return out;
+}
+// A time that could be booked on an empty day. Whether it is still free is checked separately.
+function inHours(d, t, minutes) {
+  if (typeof t !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return false;
+  const [open, close] = hoursOn(d);
+  return toMinutes(t) >= open && toMinutes(t) + minutes <= close;
+}
+// What the time buttons show: every free start, plus the booked ones (crossed out).
+function timeList(d, minutes, skip) {
+  const free = new Set(openTimes(d, minutes, skip));
+  const all = new Set([...free, ...busy(d, skip).map(([start]) => toTime(start))]);
+  return [...all].sort().map(t => ({ time: t, open: free.has(t) && isFuture(d, t) }));
 }
 function validDate(d) {
   if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d + "T12:00:00Z")) || addDays(d, 0) !== d) return false;
   const today = shopNow().date;
   return d >= today && d <= addDays(today, cfg.daysAhead) && cfg.openDays.includes(new Date(d + "T12:00:00Z").getUTCDay());
 }
-const isTaken = (d, t) => bookings.some(b => b.status !== "cancelled" && b.date === d && b.time === t);
 
 // ---- Paying ahead with Venmo (optional) ----
 // The site cannot see Venmo. A customer says they sent money; only the owner can mark it received.
@@ -154,7 +182,7 @@ async function account(route, req, res, ip) {
   }
   if (route === "GET /api/my/bookings") {
     return send(res, 200, { bookings: bookings.filter(x => x.userId === user.id)
-      .map(x => ({ id: x.id, service: x.service, price: x.price, date: x.date, time: x.time, status: x.status, upcoming: upcoming(x), canPay: canPay(x), pay: payView(x) })), venmo: VENMO });
+      .map(x => ({ id: x.id, service: x.service, minutes: lengthOf(x), price: x.price, date: x.date, time: x.time, status: x.status, upcoming: upcoming(x), canPay: canPay(x), pay: payView(x) })), venmo: VENMO });
   }
   if (route === "POST /api/my/cancel") {
     const found = mine(b.id);
@@ -166,10 +194,11 @@ async function account(route, req, res, ip) {
     if (limited("move:" + user.id, 10, 36e5)) return send(res, 429, { error: "Too many changes. Please try again later." });
     const found = mine(b.id);
     if (!found) return send(res, 404, { error: "That booking cannot be changed." });
-    if (!validDate(b.date) || !allTimes().includes(b.time) || !isFuture(b.date, b.time)) return send(res, 400, { error: "Pick an available date and time." });
-    if (isTaken(b.date, b.time)) return send(res, 409, { error: "Sorry, that time is taken." });
+    const minutes = lengthOf(found);
+    if (!validDate(b.date) || !inHours(b.date, b.time, minutes) || !isFuture(b.date, b.time)) return send(res, 400, { error: "Pick an available date and time." });
+    if (!openTimes(b.date, minutes, found).includes(b.time)) return send(res, 409, { error: "Sorry, that time is taken." });
     // One write moves the booking: the old time is only freed if the new one is saved.
-    save(bookings.map(x => x === found ? { ...x, date: b.date, time: b.time } : x));
+    save(bookings.map(x => x === found ? { ...x, date: b.date, time: b.time, minutes } : x));
     return send(res, 200, { ok: true });
   }
   if (route === "POST /api/my/password" || route === "POST /api/my/delete") {
@@ -194,6 +223,11 @@ async function account(route, req, res, ip) {
 
 const SECURITY = {
   "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+  // Other websites cannot load this site's files or pictures straight from here, or reach into its windows.
+  "Cross-Origin-Resource-Policy": "same-origin", "Cross-Origin-Opener-Policy": "same-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  // On the live site, browsers must always use the encrypted https address.
+  ...(PROD ? { "Strict-Transport-Security": "max-age=31536000" } : {}),
   "Content-Security-Policy": "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://www.tiktok.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
 function send(res, code, body, headers = {}) {
@@ -231,11 +265,16 @@ async function handle(req, res) {
   if (/^\/api\/(me|signup|login|logout|my\/[a-z]+)$/.test(url.pathname)) return account(route, req, res, ip);
   if (route === "GET /api/config") {
     const today = shopNow().date;
-    return send(res, 200, { shop: cfg.shop, venmo: VENMO, services: cfg.services, openDays: cfg.openDays, openHour: cfg.openHour, closeHour: cfg.closeHour, today, lastDay: addDays(today, cfg.daysAhead) });
+    return send(res, 200, { shop: cfg.shop, venmo: VENMO, services: cfg.services, openDays: cfg.openDays, openHour: cfg.openHour, closeHour: cfg.closeHour, dayHours: cfg.dayHours || {}, today, lastDay: addDays(today, cfg.daysAhead) });
   }
   if (route === "GET /api/times") {
     const d = url.searchParams.get("date");
-    return send(res, 200, { times: validDate(d) ? allTimes().map(t => ({ time: t, open: isFuture(d, t) && !isTaken(d, t) })) : [] });
+    // ?service=ID gives times for that service. ?move=ID gives times for moving your own booking.
+    const chosen = cfg.services.find(s => s.id === url.searchParams.get("service"));
+    const user = url.searchParams.has("move") ? currentUser(req) : null;
+    const moving = user ? bookings.find(x => x.id === url.searchParams.get("move") && x.userId === user.id && upcoming(x)) : null;
+    const minutes = moving ? lengthOf(moving) : chosen ? chosen.minutes : Math.min(...cfg.services.map(s => s.minutes));
+    return send(res, 200, { times: validDate(d) ? timeList(d, minutes, moving) : [] });
   }
   if (route === "POST /api/bookings") {
     const b = await readJson(req);
@@ -244,18 +283,18 @@ async function handle(req, res) {
     const name = typeof b.name === "string" ? b.name.trim() : "";
     const digits = typeof b.phone === "string" ? b.phone.replace(/\D/g, "") : "";
     if (!service) return send(res, 400, { error: "Pick a service." });
-    if (!validDate(b.date) || !allTimes().includes(b.time) || !isFuture(b.date, b.time)) return send(res, 400, { error: "Pick an available date and time." });
+    if (!validDate(b.date) || !inHours(b.date, b.time, service.minutes) || !isFuture(b.date, b.time)) return send(res, 400, { error: "Pick an available date and time." });
     if (!name || name.length > 60) return send(res, 400, { error: "Enter your name." });
     if (digits.length < 10 || digits.length > 15) return send(res, 400, { error: "Enter a phone number with area code." });
     const user = currentUser(req); // guests can still book without an account
     if (user && bookings.filter(x => x.userId === user.id && upcoming(x)).length >= cfg.maxActivePerPhone)
       return send(res, 409, { error: "Your account has the maximum number of upcoming bookings." });
     // No await between this check and save(), so two requests cannot take one slot.
-    if (isTaken(b.date, b.time)) return send(res, 409, { error: "Sorry, that time was just taken." });
+    if (!openTimes(b.date, service.minutes).includes(b.time)) return send(res, 409, { error: "Sorry, that time was just taken." });
     if (bookings.filter(x => x.phone === digits && x.status === "booked" && isFuture(x.date, x.time)).length >= cfg.maxActivePerPhone)
       return send(res, 409, { error: "This phone number has the maximum number of upcoming bookings." });
     const token = crypto.randomBytes(24).toString("hex");
-    save([...bookings, { id: crypto.randomUUID(), name, phone: digits, service: service.name, price: service.price, date: b.date, time: b.time, status: "booked", cancelHash: sha(token).toString("hex"), userId: user ? user.id : undefined }]);
+    save([...bookings, { id: crypto.randomUUID(), name, phone: digits, service: service.name, price: service.price, minutes: service.minutes, date: b.date, time: b.time, status: "booked", cancelHash: sha(token).toString("hex"), userId: user ? user.id : undefined }]);
     return send(res, 201, { cancelToken: token, saved: !!user });
   }
   if (route === "POST /api/cancel") {
@@ -302,7 +341,7 @@ async function handle(req, res) {
     if (route === "GET /api/owner/bookings") return send(res, 200, {
       now: shopNow(),
       venmo: VENMO,
-      bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ...b }) => ({ ...b, code: payCode(b), tip: tipOf(b), openMoney: openMoney(b) })),
+      bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ...b }) => ({ ...b, minutes: lengthOf(b), code: payCode(b), tip: tipOf(b), openMoney: openMoney(b) })),
       earned: bookings.filter(b => b.status === "earned").map(({ date, price, tip }) => ({ date, price, tip: tip || 0 }))
     });
     if (route === "POST /api/owner/payment") {

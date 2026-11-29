@@ -39,7 +39,7 @@ function fill(box, rows) {
   if (!rows.length) box.append(el("p", "Nothing here yet.", "mute"));
   rows.forEach(b => {
     const card = el("div", null, "box");
-    card.append(el("strong", b.service + " · $" + b.price), el("div", nice(b.date) + " at " + clock(b.time)));
+    card.append(el("strong", b.service + " · $" + b.price), el("div", nice(b.date) + " at " + clock(b.time) + " · " + b.minutes + " min"));
     if (!b.upcoming) card.append(el("div", b.status === "booked" ? "Past appointment" : "Status: " + b.status, "mute"));
     else {
       const actions = el("p", null, "row"), panel = el("div");
@@ -83,7 +83,7 @@ async function reschedule(panel, booking) {
     const mine = ++request;
     saveBtn.disabled = true;
     try {
-      const r = await api("/api/times?date=" + encodeURIComponent(date.value));
+      const r = await api("/api/times?date=" + encodeURIComponent(date.value) + "&move=" + encodeURIComponent(booking.id));
       if (mine !== request) return;
       const open = r.times.filter(x => x.open);
       times.replaceChildren(...open.map(x => { const o = el("option", clock(x.time)); o.value = x.time; return o; }));

@@ -62,7 +62,7 @@ function render() {
     if (b.date !== day) { day = b.date; $("list").append(el("h3", nice(day))); }
     const card = el("div", null, "box row"), info = el("div");
     const call = el("a", b.phone); call.href = "tel:" + b.phone.replace(/\D/g, ""); call.style.color = "inherit";
-    info.append(el("strong", clock(b.time) + " · " + b.name), el("div", b.service + " · $" + b.price), call, el("div", "Status: " + b.status, "mute"));
+    info.append(el("strong", clock(b.time) + " · " + b.name), el("div", b.service + " · $" + b.price + (b.minutes ? " · " + b.minutes + " min" : "")), call, el("div", "Status: " + b.status, "mute"));
     card.append(info);
     const venmo = venmoRow(b);
     if (venmo) card.append(venmo);

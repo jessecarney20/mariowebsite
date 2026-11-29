@@ -15,7 +15,10 @@
 <div class="wall" aria-hidden="true"></div>
 <header class="col wide top">
   <a class="brand" href="/"><span>Mario Cuts</span></a>
-  <a class="navlink" id="accountLink" href="/account">Sign in</a>
+  <nav class="topLinks" aria-label="Main">
+    <a class="navlink" id="socialLink" href="#social">Social</a>
+    <a class="navlink" id="accountLink" href="/account">Sign in</a>
+  </nav>
 </header>
 <main>
   <section class="welcome" aria-label="Welcome">
@@ -89,7 +92,7 @@
         </div>
         <div class="ticket">
           <div class="tkTop">
-            <p class="tkInfo"><span class="tkLbl">Your appointment</span><strong id="tkName"></strong><span id="tkWhen"></span></p>
+            <p class="tkInfo"><span class="tkLbl" id="tkLbl">Your appointment</span><strong id="tkName"></strong><span id="tkWhen"></span></p>
             <span class="tkPrice" id="tkPrice"></span>
           </div>
           <div class="tear" aria-hidden="true"></div>
@@ -102,7 +105,7 @@
       <h3 tabindex="-1">You're booked</h3>
       <div class="ticket">
         <div class="tkTop">
-          <p class="tkInfo"><span class="tkLbl">Your appointment</span><strong id="doneName"></strong><span id="doneWhen"></span></p>
+          <p class="tkInfo"><span class="tkLbl" id="doneLbl">Your appointment</span><strong id="doneName"></strong><span id="doneWhen"></span></p>
           <span class="tkPrice" id="donePrice"></span>
         </div>
       </div>
@@ -118,27 +121,45 @@
     <div class="chairSpot" aria-hidden="true"></div>
   </section>
 
-  <section class="col last" aria-label="Visit and TikTok">
+  <section class="col last" id="social" aria-label="Visit and social">
     <div class="visit" data-tilt="0.9">
       <h2>Visit</h2>
-      <p class="vdays" id="visitDays"></p>
-      <p class="vtime" id="hours"></p>
+      <div id="visitHours"></div>
+      <p class="vclosed" id="closedDays"></p>
       <p class="vpay" id="visitPay">Pay by card or cash at the shop.</p>
       <p class="vcontact" id="contact" hidden></p>
     </div>
     <div class="tt" id="videos">
-      <h2 class="chrome">TikTok</h2>
-      <p>@mariocutsit</p>
+      <h2 class="chrome">Social</h2>
+      <div class="tabs" role="tablist" aria-label="Mario's social pages">
+        <button type="button" role="tab" id="tabTikTok" aria-controls="panelTikTok" aria-selected="true">TikTok</button>
+        <button type="button" role="tab" id="tabInstagram" aria-controls="panelInstagram" aria-selected="false" tabindex="-1">Instagram</button>
+      </div>
     </div>
-    <div class="phone">
-      <iframe src="https://www.tiktok.com/embed/@mariocutsit" title="TikTok videos from @mariocutsit" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="encrypted-media; fullscreen"></iframe>
+    <div class="panels">
+      <div class="panel" id="panelTikTok" role="tabpanel" aria-labelledby="tabTikTok">
+        <p class="handle">@mariocutsit</p>
+        <div class="phone">
+          <iframe src="https://www.tiktok.com/embed/@mariocutsit" title="TikTok videos from @mariocutsit" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="encrypted-media; fullscreen"></iframe>
+        </div>
+        <div class="socket follow"><a class="btn3d" href="https://www.tiktok.com/@mariocutsit" target="_blank" rel="noopener noreferrer">Follow on TikTok</a></div>
+      </div>
+      <div class="panel" id="panelInstagram" role="tabpanel" aria-labelledby="tabInstagram" hidden>
+        <p class="handle">@yourbarbersbarber_</p>
+        <div class="phone">
+          <div class="insta">
+            <img src="/chair.png" alt="" width="760" height="756">
+            <p>See more from Mario on Instagram.</p>
+          </div>
+        </div>
+        <div class="socket follow"><a class="btn3d" href="https://www.instagram.com/yourbarbersbarber_/" target="_blank" rel="noopener noreferrer">Follow on Instagram</a></div>
+      </div>
     </div>
-    <div class="socket follow"><a class="btn3d" href="https://www.tiktok.com/@mariocutsit" target="_blank" rel="noopener noreferrer">Follow on TikTok</a></div>
   </section>
 </main>
 <a class="btn3d floating away" href="#book">Book now</a>
 <footer class="col">
-  <div class="footline"><span>Mario Cuts</span><a href="/owner">Owner sign in</a></div>
+  <div class="footline"><span>&copy; 2026 Mario Cuts. All rights reserved.</span><a href="/owner">Owner sign in</a></div>
 </footer>
 <script src="/press.js"></script>
 <script src="/tilt.js"></script>
