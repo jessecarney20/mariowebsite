@@ -27,11 +27,13 @@
       <div class="box">This month<b id="rMonth">$0</b></div><div class="box">All time<b id="rAll">$0</b></div>
     </div>
     <p class="mute small">Counts appointments you've marked Done. Weeks start on Sunday.</p>
+    <p class="small" id="tipLine" hidden></p>
+    <div id="toCheck" class="box warn row" hidden><span id="toCheckText"></span><button type="button" id="showMoney">Show them</button></div>
     <div id="unmarked" class="box warn row" hidden><span id="unmarkedText"></span><button type="button" id="showUnmarked">Show them</button></div>
     <h3>Appointments</h3>
     <div class="stats"><div class="box">Today<b id="sToday">0</b></div><div class="box">Upcoming<b id="sUp">0</b></div><div class="box">Upcoming value<b id="sValue">$0</b></div></div>
     <label for="filter">Show</label>
-    <select id="filter"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="open">Past, needs marking</option><option value="closed">Done and cancelled</option></select>
+    <select id="filter"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="open">Past, needs marking</option><option value="closed">Done and cancelled</option><option value="money">Venmo to sort out</option></select>
     <div id="list"></div>
     <div class="clearArea">
       <button type="button" id="clearStart">Clear all appointments</button>

@@ -181,10 +181,33 @@ footer.col{padding-bottom:36px}
 .page .check input[type=checkbox]{display:inline-block;flex:none;width:22px;height:22px;margin:0;padding:0;border-radius:4px;background:none;box-shadow:none;accent-color:#e0102f}
 footer.page{padding-top:12px}
 
+/* Pay ahead with Venmo */
+.payBox h4{margin:0;font:italic 700 24px/1.2 var(--serif)}
+.payBox p{margin:8px 0}
+.payBox:not(.box){margin-top:14px}
+.box.payBox{text-align:center}
+.payNews{color:var(--blush)}
+.tips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.tips button{padding:9px 4px}
+.payBox input{width:100%;margin-bottom:12px}
+.payBox .socket{display:flex;margin-top:4px}
+.payBox .socket .btn3d{padding:0 16px;text-align:center}
+.afterPay{margin-top:16px}
+.tipLabel{font-weight:500}
+.vpay{color:var(--mute)}
+.note.shopPay{margin:14px 0 0}
+/* Owner page: the Venmo part of a booking takes its own line */
+.venmo{flex:1 0 100%;display:flex;flex-direction:column;align-items:flex-start;gap:10px;overflow-wrap:anywhere}
+.venmo:not(:empty){padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
+.owe{color:var(--blush)}
+.gotForm{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.gotForm input{display:block;width:150px;margin:4px 0 0}
+.gotForm button{margin-bottom:6px}
+
 /* Small phones */
 @media (max-width:360px){.brand{font-size:20px}.top .navlink{padding:9px 14px;font-size:15px}.cal{padding-left:8px;padding-right:8px}.week,.days{column-gap:4px}.stepbar{gap:6px}.stats{gap:8px}.stats .box{font-size:13px}}
 /* Short phones: drop the reflection so "Book a cut" stays on the first screen */
-@media (max-width:699px) and (max-height:760px){.mirror{display:none}.foot{gap:12px;margin-top:6px}.foot .tag{font-size:25px}}
+@media (max-width:699px) and (max-height:760px){.mirror{display:none}.chair3d{height:clamp(190px,35svh,300px)}.foot{gap:12px;margin-top:6px}.foot .tag{font-size:25px}}
 @media (max-width:699px){footer.col:not(.page){padding-bottom:104px}}
 
 /* Wide screens */

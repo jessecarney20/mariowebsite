@@ -31,6 +31,12 @@ function showRevenue() {
   $("rWeek").textContent = money(total(paid.filter(b => b.date >= sunday && b.date <= addDays(sunday, 6))));
   $("rMonth").textContent = money(total(paid.filter(b => b.date.slice(0, 7) === today.slice(0, 7))));
   $("rAll").textContent = money(total(paid));
+  const tips = list => list.reduce((sum, b) => sum + (b.tip || 0), 0), allTips = tips(paid);
+  $("tipLine").hidden = !allTips;
+  $("tipLine").textContent = "Venmo tips on done cuts (not in the totals above): " + money(tips(paid.filter(b => b.date.slice(0, 7) === today.slice(0, 7)))) + " this month, " + money(allTips) + " all time.";
+  const open = data.bookings.filter(b => b.openMoney && (b.status === "cancelled" || !b.pay.got));
+  $("toCheck").hidden = !open.length;
+  $("toCheckText").textContent = count(open.length, "Venmo payment") + " to sort out.";
   const waiting = data.bookings.filter(b => b.status === "booked" && !isUpcoming(b));
   $("unmarked").hidden = !waiting.length;
   const one = waiting.length === 1;
@@ -47,7 +53,7 @@ function render() {
   $("clearStart").disabled = !all.length && !data.earned.length;
   if (!$("clearForm").hidden) describeClear();
   const f = $("filter").value;
-  const rows = all.filter(b => f === "upcoming" ? live.includes(b) : f === "today" ? b.date === data.now.date && b.status !== "cancelled" : f === "open" ? b.status === "booked" && !live.includes(b) : b.status !== "booked")
+  const rows = all.filter(b => f === "money" ? b.openMoney && (b.status === "cancelled" || !b.pay.got) : f === "upcoming" ? live.includes(b) : f === "today" ? b.date === data.now.date && b.status !== "cancelled" : f === "open" ? b.status === "booked" && !live.includes(b) : b.status !== "booked")
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   $("list").replaceChildren();
   if (!rows.length) $("list").append(el("p", "No bookings here.", "mute"));
@@ -58,6 +64,8 @@ function render() {
     const call = el("a", b.phone); call.href = "tel:" + b.phone.replace(/\D/g, ""); call.style.color = "inherit";
     info.append(el("strong", clock(b.time) + " · " + b.name), el("div", b.service + " · $" + b.price), call, el("div", "Status: " + b.status, "mute"));
     card.append(info);
+    const venmo = venmoRow(b);
+    if (venmo) card.append(venmo);
     if (b.status === "booked") {
       const acts = el("div", null, "row");
       [["Done", "done"], ["Cancel", "cancelled"]].forEach(([label, status]) => {
@@ -75,17 +83,63 @@ function render() {
     $("list").append(card);
   });
 }
+// ---- Venmo. The site can't see the account, so only a look in the Venmo app confirms money. ----
+async function payment(id, action, amount) {
+  try { await api("/api/owner/payment", { id, action, amount }); $("msg").textContent = "Payment updated."; } catch (x) { $("msg").textContent = x.message; }
+  await load();
+}
+// Used for buttons that change money records: the first tap only asks.
+function twice(label, again, fn) {
+  const btn = el("button", label); btn.type = "button";
+  let armed = false;
+  btn.onclick = () => { if (!armed) { armed = true; btn.textContent = again; return; } btn.disabled = true; fn(); };
+  return btn;
+}
+function amountForm(b, start) {
+  const form = el("form", null, "gotForm"), input = el("input"), save = el("button", "Got it"), label = el("label", "Amount that arrived ($)");
+  input.type = "number"; input.step = "0.01"; input.min = "0.01"; input.max = "1000"; input.inputMode = "decimal"; input.value = start; input.required = true;
+  input.oninput = () => { input.dataset.dirty = "yes"; };
+  label.append(input);
+  form.append(label, save);
+  form.onsubmit = e => { e.preventDefault(); save.disabled = true; input.blur(); delete input.dataset.dirty; payment(b.id, "got", Number(input.value)); };
+  return form;
+}
+function venmoRow(b) {
+  const p = b.pay || {}, box = el("div", null, "venmo");
+  if (p.got) {
+    const got = p.got.cents / 100, short = Math.round((b.price - got) * 100) / 100;
+    box.append(el("strong", "Venmo received: " + money(got) + (b.tip ? " (" + money(b.tip) + " tip)" : "")));
+    if (b.status === "cancelled") {
+      box.append(el("div", p.settled ? "Cancelled. You marked this sorted out." : "Cancelled after paying. Decide about a refund (send it from Venmo), then tap Sorted out.", p.settled ? "mute" : "owe"));
+      if (!p.settled) box.append(twice("Sorted out", "Tap again: sorted out", () => payment(b.id, "settle")));
+    } else if (short > 0) box.append(el("div", "Collect the other " + money(short) + " at the shop.", "owe"));
+    else if (b.status === "booked") box.append(el("div", "Cut is paid. Don't charge for it again.", "mute"));
+    box.append(twice("Undo", "Tap again to undo", () => payment(b.id, "undo")));
+  } else if (p.sent) {
+    box.append(el("div", "Says they sent " + money(p.sent.cents / 100) + " on Venmo, note “Mario Cuts " + b.code + "”. Check your Venmo app before you tap Got it.", "owe"),
+      amountForm(b, p.sent.cents / 100), twice("Not there", "Tap again: not there", () => payment(b.id, "missing")));
+  } else if (data.venmo && b.status === "booked") {
+    const start = el("button", "Paid by Venmo?"); start.type = "button";
+    start.onclick = () => { box.classList.add("editing"); box.replaceChildren(el("div", "Check your Venmo app, then enter what arrived (note “Mario Cuts " + b.code + "”).", "mute"), amountForm(b, b.price)); };
+    box.append(start);
+  } else return null;
+  return box;
+}
+$("showMoney").onclick = () => { $("filter").value = "money"; render(); $("filter").scrollIntoView({ block: "start" }); };
 $("filter").onchange = render;
 $("showUnmarked").onclick = () => { $("filter").value = "open"; render(); $("filter").scrollIntoView({ block: "start" }); };
 
 // ---- Clear all appointments: it asks first, and the word CLEAR has to be typed ----
 const typedClear = () => $("clearWord").value.trim().toUpperCase() === "CLEAR";
 function describeClear() {
-  const n = data.bookings.length, up = data.bookings.filter(isUpcoming).length;
+  const n = data.bookings.length;
+  const stay = data.bookings.filter(b => b.openMoney), gone = n - stay.length;
+  const goingUp = data.bookings.filter(b => isUpcoming(b) && !b.openMoney).length;
   $("clearWhat").textContent = !n ? "There are no appointments in the list. You can still set revenue back to $0."
-    : "This removes " + (n === 1 ? "1 appointment" : "all " + n + " appointments") + (up ? ", including " + up + " upcoming" : "") + ". "
-    + (up ? "Customers aren't told, and their names and numbers are removed too, so call anyone who's still coming first. " : "")
-    + "This can't be undone.";
+    : (!gone ? "No appointments will be removed. " : "This removes " + (stay.length ? count(gone, "appointment") : gone === 1 ? "1 appointment" : "all " + gone + " appointments") + (goingUp ? ", including " + goingUp + " upcoming" : "") + ". ")
+    + (goingUp ? "Customers aren't told, and their names and numbers are removed too, so call anyone who's still coming first. " : "")
+    + (stay.length ? count(stay.length, "booking") + " with Venmo money still to sort out will stay. " : "")
+    + (gone ? "This can't be undone." : "");
 }
 function closeClear() {
   $("clearForm").reset(); $("clearForm").hidden = true; $("clearStart").hidden = false; $("clearGo").disabled = true;
@@ -103,9 +157,10 @@ $("clearForm").onsubmit = async e => {
   const reset = $("clearMoney").checked;
   $("clearGo").disabled = true;
   try {
-    const { removed } = await api("/api/owner/clear", { confirm: "CLEAR", resetRevenue: reset });
+    const { removed, kept } = await api("/api/owner/clear", { confirm: "CLEAR", resetRevenue: reset });
     closeClear();
-    $("clearResult").textContent = "Removed " + count(removed, "appointment") + ". " + (reset ? "Revenue is back to $0." : "Your revenue totals are kept.");
+    $("clearResult").textContent = "Removed " + count(removed, "appointment") + ". " + (!reset ? "Your revenue totals are kept." : kept ? "Earlier revenue is cleared." : "Revenue is back to $0.")
+      + (kept ? " Kept " + count(kept, "booking") + " with Venmo money to sort out." : "");
     load();
   } catch (x) {
     if (!data) { $("msg").textContent = "Please sign in again. Nothing was cleared."; return; } // the sign-in had run out
@@ -131,4 +186,5 @@ $("loginForm").onsubmit = async e => {
 $("logout").onclick = async () => { try { await api("/api/owner/logout", {}); show(false); } catch (x) { $("msg").textContent = x.message; } };
 load();
 // Refresh every 30 s, but not while a confirm button is waiting for its second tap.
-setInterval(() => { if (data && !$("list").textContent.includes("Confirm ")) load(); }, 30000);
+const busy = () => $("list").textContent.includes("Confirm ") || $("list").textContent.includes("Tap again") || !!$("list").querySelector(".editing, input[data-dirty]") || $("list").contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+setInterval(() => { if (data && !busy()) load(); }, 30000);

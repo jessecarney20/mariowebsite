@@ -11,9 +11,16 @@ Then open http://localhost:3000
 Services, prices, hours, phone and address: `config.js`.
 `daysAhead` in the same file is how far ahead customers can book or reschedule (14 = two weeks). Appointments already booked further out stay on the list.
 
+## Payments
+- At the shop: card (Mario's own card reader) or cash. The website is not involved.
+- Paying ahead with Venmo is optional. Turn it on by putting Mario's Venmo username (no @) in `venmo` in `config.js`. While it is empty, the choice is hidden.
+- The website cannot see Venmo. "I sent it" is only the customer's word. **Check the Venmo app, then tap Got it** on the owner page. Each payment note carries a short code (like `Mario Cuts AB12CD`) that matches the booking.
+- The website never sends refunds. Mario does that in Venmo.
+- Venmo's rules say payments for services need a business profile (or the sender marking the payment as a purchase). A business profile is the safe choice; Venmo takes a fee from each payment.
+
 ## Owner page
 - Revenue (today, this week from Sunday, this month, all time) counts appointments marked **Done**.
-- **Clear all appointments** removes every appointment, upcoming ones included, after you type CLEAR. Customers are not told, and it cannot be undone. For finished cuts only the date and price are kept, so revenue stays right, unless you tick "Also set revenue back to $0".
+- **Clear all appointments** removes every appointment, upcoming ones included, after you type CLEAR. Customers are not told, and it cannot be undone. For finished cuts only the date, price and tip are kept, so revenue stays right, unless you tick "Also set revenue back to $0". Bookings with Venmo money still to sort out are not removed.
 
 | Variable | Value when hosted |
 |---|---|

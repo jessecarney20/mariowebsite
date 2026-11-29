@@ -41,6 +41,24 @@ function validDate(d) {
 }
 const isTaken = (d, t) => bookings.some(b => b.status !== "cancelled" && b.date === d && b.time === t);
 
+// ---- Paying ahead with Venmo (optional) ----
+// The site cannot see Venmo. A customer says they sent money; only the owner can mark it received.
+// A booking's "pay" holds: sent (customer's word), got (owner checked Venmo), missing, settled.
+let VENMO = String(cfg.shop.venmo || "").trim().replace(/^@/, "");
+if (VENMO && !/^[A-Za-z0-9_-]{1,50}$/.test(VENMO)) { console.error("config.js: venmo should be only the username. Paying ahead is off."); VENMO = ""; }
+const cents = dollars => Math.round(dollars * 100);
+const payCode = b => b.id.replace(/-/g, "").slice(0, 6).toUpperCase(); // goes in the Venmo note, so no name or date is in it
+function payView(b) {
+  const p = b.pay || {}, entry = p.got || p.sent;
+  return { state: p.got ? "got" : p.sent ? "sent" : p.missing ? "missing" : "none", amount: entry ? entry.cents / 100 : 0, code: payCode(b) };
+}
+const unpaid = b => !(b.pay && (b.pay.sent || b.pay.got));
+const canPay = b => !!VENMO && upcoming(b) && unpaid(b);
+const payInfo = b => ({ venmo: VENMO, service: b.service, price: b.price, status: b.status, canPay: canPay(b), pay: payView(b) });
+const tipOf = b => b.status === "earned" ? b.tip || 0 : b.pay && b.pay.got ? Math.max(0, b.pay.got.cents - cents(b.price)) / 100 : 0;
+// Money still to sort out: a payment to check, or one received for a cut that isn't finished.
+const openMoney = b => !!b.pay && (b.pay.sent && !b.pay.got || !!b.pay.got && b.status !== "done" && !b.pay.settled);
+
 const hits = new Map();
 function limited(key, max, ms) {
   const now = Date.now(), list = (hits.get(key) || []).filter(t => now - t < ms);
@@ -136,7 +154,7 @@ async function account(route, req, res, ip) {
   }
   if (route === "GET /api/my/bookings") {
     return send(res, 200, { bookings: bookings.filter(x => x.userId === user.id)
-      .map(x => ({ id: x.id, service: x.service, price: x.price, date: x.date, time: x.time, status: x.status, upcoming: upcoming(x) })) });
+      .map(x => ({ id: x.id, service: x.service, price: x.price, date: x.date, time: x.time, status: x.status, upcoming: upcoming(x), canPay: canPay(x), pay: payView(x) })), venmo: VENMO });
   }
   if (route === "POST /api/my/cancel") {
     const found = mine(b.id);
@@ -199,7 +217,7 @@ const FILES = {
   "/account": ["account.html", "text/html"], "/account.js": ["account.js", "text/javascript"], "/scene.js": ["scene.js", "text/javascript"],
   "/press.js": ["press.js", "text/javascript"], "/favicon.svg": ["favicon.svg", "image/svg+xml"],
   "/favicon.ico": ["favicon.ico", "image/x-icon"], "/icon-180.png": ["icon-180.png", "image/png"],
-  "/chair.png": ["chair.png", "image/png"]
+  "/chair.png": ["chair.png", "image/png"], "/pay.js": ["pay.js", "text/javascript"]
 };
 
 async function handle(req, res) {
@@ -212,7 +230,7 @@ async function handle(req, res) {
   if (/^\/api\/(me|signup|login|logout|my\/[a-z]+)$/.test(url.pathname)) return account(route, req, res, ip);
   if (route === "GET /api/config") {
     const today = shopNow().date;
-    return send(res, 200, { shop: cfg.shop, services: cfg.services, openDays: cfg.openDays, openHour: cfg.openHour, closeHour: cfg.closeHour, today, lastDay: addDays(today, cfg.daysAhead) });
+    return send(res, 200, { shop: cfg.shop, venmo: VENMO, services: cfg.services, openDays: cfg.openDays, openHour: cfg.openHour, closeHour: cfg.closeHour, today, lastDay: addDays(today, cfg.daysAhead) });
   }
   if (route === "GET /api/times") {
     const d = url.searchParams.get("date");
@@ -248,6 +266,27 @@ async function handle(req, res) {
     save(bookings.map(x => x === found ? { ...x, status: "cancelled" } : x));
     return send(res, 200, { ok: true });
   }
+  if (route === "POST /api/pay/info") {
+    const { token } = await readJson(req);
+    if (limited("payinfo:" + ip, 120, 36e5)) return send(res, 429, { error: "Too many requests." });
+    const hash = sha(token).toString("hex");
+    const found = bookings.find(x => x.cancelHash === hash);
+    if (!found) return send(res, 404, { error: "Booking not found." });
+    return send(res, 200, payInfo(found));
+  }
+  if (route === "POST /api/pay/sent") {
+    // Either the booking's private link (guests) or the signed-in account that owns it.
+    const { token, id, tip } = await readJson(req);
+    if (limited("paysent:" + ip, 20, 36e5) || limited("paysent:all", 200, 36e5)) return send(res, 429, { error: "Too many requests." });
+    const user = currentUser(req), hash = token ? sha(token).toString("hex") : "";
+    const found = bookings.find(x => hash ? x.cancelHash === hash : !!user && x.userId === user.id && x.id === id);
+    if (!VENMO || !found || found.status !== "booked") return send(res, 404, { error: "That booking cannot be paid here." });
+    if (!unpaid(found)) return send(res, 409, { error: "A payment is already noted for this booking." });
+    if (typeof tip !== "number" || !(tip >= 0 && tip <= 200)) return send(res, 400, { error: "Enter a tip from $0 to $200." });
+    const next = { ...found, pay: { sent: { cents: cents(found.price) + cents(tip), at: Date.now() } } };
+    save(bookings.map(x => x === found ? next : x));
+    return send(res, 200, payInfo(next));
+  }
   if (route === "POST /api/owner/login") {
     const { password } = await readJson(req);
     if (limited("login:" + ip, 5, 9e5) || limited("login:all", 50, 9e5)) return send(res, 429, { error: "Too many attempts. Wait 15 minutes." });
@@ -261,16 +300,34 @@ async function handle(req, res) {
     // "earned" records are all that is left of finished cuts after the list is cleared: a date and a price, for revenue.
     if (route === "GET /api/owner/bookings") return send(res, 200, {
       now: shopNow(),
-      bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ...b }) => b),
-      earned: bookings.filter(b => b.status === "earned").map(({ date, price }) => ({ date, price }))
+      venmo: VENMO,
+      bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ...b }) => ({ ...b, code: payCode(b), tip: tipOf(b), openMoney: openMoney(b) })),
+      earned: bookings.filter(b => b.status === "earned").map(({ date, price, tip }) => ({ date, price, tip: tip || 0 }))
     });
+    if (route === "POST /api/owner/payment") {
+      const { id, action, amount } = await readJson(req);
+      const found = bookings.find(b => b.status !== "earned" && b.id === id);
+      const p = (found && found.pay) || {};
+      let pay = null;
+      if (action === "got" && found) {
+        if (typeof amount !== "number" || !(amount >= .01 && amount <= 1000)) return send(res, 400, { error: "Enter the amount you got, like 48." });
+        pay = { ...p, missing: undefined, settled: undefined, got: { cents: cents(amount), at: Date.now() } };
+      } else if (action === "missing" && p.sent && !p.got) pay = { missing: true };
+      else if (action === "undo" && p.got) pay = { ...p, got: undefined, settled: undefined };
+      else if (action === "settle" && p.got && found.status === "cancelled") pay = { ...p, settled: true };
+      if (!pay) return send(res, 400, { error: "That payment cannot be changed." });
+      save(bookings.map(b => b === found ? { ...b, pay } : b));
+      return send(res, 200, { ok: true });
+    }
     if (route === "POST /api/owner/clear") {
       const { confirm, resetRevenue } = await readJson(req);
       if (confirm !== "CLEAR") return send(res, 400, { error: "Type CLEAR to confirm." });
-      const removed = bookings.filter(b => b.status !== "earned").length;
-      const paid = bookings.filter(b => b.status === "done" || b.status === "earned");
-      save(resetRevenue === true ? [] : paid.map(({ date, price }) => ({ status: "earned", date, price })));
-      return send(res, 200, { removed });
+      // Bookings with Venmo money still to sort out stay, so that record is never lost.
+      const kept = bookings.filter(b => b.status !== "earned" && openMoney(b));
+      const removed = bookings.filter(b => b.status !== "earned").length - kept.length;
+      const finished = bookings.filter(b => (b.status === "done" || b.status === "earned") && !kept.includes(b));
+      save(kept.concat(resetRevenue === true ? [] : finished.map(b => ({ status: "earned", date: b.date, price: b.price, tip: tipOf(b) || undefined }))));
+      return send(res, 200, { removed, kept: kept.length });
     }
     if (route === "POST /api/owner/status") {
       const { id, status } = await readJson(req);

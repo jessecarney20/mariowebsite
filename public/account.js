@@ -3,7 +3,7 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const clock = t => { const [h, m] = t.split(":").map(Number); return ((h % 12) || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
 const nice = d => new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const say = t => { $("msg").textContent = t; $("msg").scrollIntoView({ block: "nearest" }); };
-let settings = null;
+let settings = null, venmoName = "";
 
 function show(user) {
   $("signedOut").hidden = !!user; $("signedIn").hidden = !user;
@@ -28,7 +28,8 @@ async function load() {
   const { user } = await api("/api/me");
   show(user);
   if (!user) return;
-  const { bookings } = await api("/api/my/bookings");
+  const { bookings, venmo } = await api("/api/my/bookings");
+  venmoName = venmo;
   bookings.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   fill($("upcoming"), bookings.filter(b => b.upcoming));
   fill($("history"), bookings.filter(b => !b.upcoming).reverse());
@@ -46,13 +47,31 @@ function fill(box, rows) {
       move.onclick = () => act(move, () => reschedule(panel, b));
       let armed = false;
       cancel.onclick = () => {
-        if (!armed) { armed = true; cancel.textContent = "Tap again to cancel"; return; }
-        act(cancel, async () => { await api("/api/my/cancel", { id: b.id }); say("Booking cancelled."); await load(); });
+        if (!armed) {
+          armed = true; cancel.textContent = "Tap again to cancel";
+          if (cancel.dataset.paid) say("Cancelling doesn't send your Venmo money back. Contact Mario about it.");
+          return;
+        }
+        act(cancel, async () => { await api("/api/my/cancel", { id: b.id }); say("Booking cancelled." + (cancel.dataset.paid ? " Contact Mario about your Venmo money." : "")); await load(); });
       };
       actions.append(move, cancel); card.append(actions, panel);
+      if (b.pay.state !== "none" || b.canPay) card.append(payPart(b));
+      if (b.pay.state === "sent" || b.pay.state === "got") cancel.dataset.paid = "yes";
     }
     box.append(card);
   });
+}
+// Venmo for one booking. Until money is sent, the choices stay folded behind one button.
+function payPart(b) {
+  const box = el("div", null, "payBox"), info = { venmo: venmoName, price: b.price, status: b.status, canPay: b.canPay, pay: b.pay };
+  const draw = () => drawPay(box, info, async tip => { await api("/api/pay/sent", { id: b.id, tip }); say("Thanks. Mario will check his Venmo."); await load(); });
+  if (b.pay.state !== "none") draw();
+  else {
+    const start = el("button", "Pay ahead with Venmo");
+    start.onclick = draw;
+    box.append(start);
+  }
+  return box;
 }
 async function reschedule(panel, booking) {
   settings = await api("/api/config");

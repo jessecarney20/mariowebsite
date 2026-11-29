@@ -30,6 +30,7 @@ function paintSteps() {
   $("stepbar").hidden = step === 5;
   $("back").hidden = step === 1 || step === 5;
   $("again").hidden = step !== 5;
+  $("cancelPay").hidden = step === 5 || !$("cancelPay").childElementCount; // the "booked" screen has its own copy
 }
 function showBooking() {
   screen(step).querySelector("h3").focus({ preventScroll: true });
@@ -202,17 +203,46 @@ $("form").onsubmit = async e => {
   $("submit").disabled = false;
 };
 
+// Venmo details for the booking behind this page's private link. Shown after booking and with the saved link.
+let payFor = "", paid = false;
+function drawBoth(token, info) {
+  paid = info.pay.state === "sent" || info.pay.state === "got";
+  [$("donePay"), $("cancelPay")].forEach(box => {
+    drawPay(box, info, async tip => {
+      const next = await api("/api/pay/sent", { token, tip });
+      if (token === payFor) drawBoth(token, next);
+    });
+    box.hidden = !box.childElementCount;
+  });
+  paintSteps();
+}
+function clearPay(token) {
+  payFor = token || ""; paid = false;
+  [$("donePay"), $("cancelPay")].forEach(box => { box.replaceChildren(); box.hidden = true; });
+}
+async function loadPay(token) {
+  try { const info = await api("/api/pay/info", { token }); if (token === payFor) drawBoth(token, info); }
+  catch { /* paying ahead is optional: the booking page works without it */ }
+}
+
 function showCancel() {
   const token = (/^#cancel=([a-f0-9]{48})$/.exec(location.hash) || [])[1];
   $("cancelBox").hidden = !token; $("cancelBtn").hidden = false;
+  clearPay(token);
   if (!token) return;
+  loadPay(token);
   let armed = false; $("cancelBtn").textContent = "Cancel this booking";
   $("cancelText").textContent = "Need to cancel? Save this page's link to come back to it.";
   $("cancelBtn").onclick = async () => {
-    if (!armed) { armed = true; $("cancelBtn").textContent = "Tap again to cancel"; return; }
+    if (!armed) {
+      armed = true; $("cancelBtn").textContent = "Tap again to cancel";
+      if (paid) $("cancelText").textContent = "Cancelling doesn't send your Venmo money back. Contact Mario about it.";
+      return;
+    }
     try {
       await api("/api/cancel", { token });
-      $("cancelText").textContent = "Your booking is cancelled."; $("cancelBtn").hidden = true;
+      $("cancelText").textContent = "Your booking is cancelled." + (paid ? " Contact Mario about your Venmo money." : ""); $("cancelBtn").hidden = true;
+      clearPay();
       history.replaceState(null, "", "/");
       if (step === 5) restart(true);
       loadTimes();
@@ -254,6 +284,7 @@ function describeShop(c) {
   }).catch(() => {});
   try {
     config = await api("/api/config");
+    if (config.venmo) $("visitPay").textContent = "Pay by card or cash at the shop, or ahead with Venmo if you like.";
     $("services").replaceChildren(...config.services.map(s => {
       const b = el("button", null, "svc"); b.type = "button"; b.setAttribute("aria-pressed", "false");
       b.append(el("span", s.name, "what"), el("span", "$" + s.price, "cost"));

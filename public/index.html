@@ -41,6 +41,7 @@
     <h2>Your booking</h2>
     <p id="cancelText">Need to cancel? Save this page's link to come back to it.</p>
     <button id="cancelBtn" type="button">Cancel this booking</button>
+    <div id="cancelPay" class="payBox" hidden></div>
   </section>
 
   <section id="book" class="col booking" aria-labelledby="bookHead">
@@ -104,6 +105,8 @@
           <span class="chrome tkPrice" id="donePrice"></span>
         </div>
       </div>
+      <p class="note shopPay">Pay at the shop with card or cash.</p>
+      <div id="donePay" class="box payBox" hidden></div>
     </div>
 
     <p id="msg" role="status"></p>
@@ -118,6 +121,7 @@
       <h2>Visit</h2>
       <p class="vdays" id="visitDays"></p>
       <p class="vtime" id="hours"></p>
+      <p class="vpay" id="visitPay">Pay by card or cash at the shop.</p>
       <p class="vcontact" id="contact" hidden></p>
     </div>
     <div class="tt" id="videos">
@@ -136,6 +140,7 @@
 </footer>
 <script src="/press.js"></script>
 <script src="/scene.js"></script>
+<script src="/pay.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
