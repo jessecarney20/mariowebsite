@@ -1,7 +1,7 @@
 // Edit Mario's details here, then restart the server. Prices and hours are SAMPLES.
 module.exports = {
   // venmo: Mario's Venmo username, like "Mario-Smith" (no @). While it is "", paying ahead is hidden.
-  shop: { name: "Mario Cuts", phone: "", address: "1201 Cagle Rd", venmo: "Mario-Rodriguez-885" },
+  shop: { name: "Mario Cuts", phone: "(615) 243-4282", email: "mario499439@gmail.com", address: "1201 Cagle Rd", venmo: "Mario-Rodriguez-885" },
   services: [
     // minutes is how long the appointment holds Mario's chair.
     { id: "haircut", name: "Haircut", price: 40, minutes: 45 },

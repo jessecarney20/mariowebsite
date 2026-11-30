@@ -317,9 +317,19 @@ function describeShop(c) {
   $("closedDays").textContent = shut.length ? "Closed " + dayRange(shut).replace(/^(Sunday) and (Monday)$/, "$1 and $2") : "";
   const lines = [];
   if (c.shop.address) lines.push(el("span", c.shop.address));
-  if (c.shop.phone) { const a = el("a", c.shop.phone); a.href = "tel:" + c.shop.phone.replace(/[^\d+]/g, ""); lines.push(a); }
   $("contact").replaceChildren(...lines);
   $("contact").hidden = !lines.length;
+  const { phone, email } = c.shop;
+  if (phone) {
+    const number = phone.replace(/[^\d+]/g, "");
+    $("phoneText").textContent = phone;
+    $("callLink").href = "tel:" + number;
+    $("textLink").href = "sms:" + number;
+  }
+  if (email) { $("emailText").textContent = email; $("emailLink").href = "mailto:" + email; }
+  $("reachPhone").hidden = !phone;
+  $("reachEmail").hidden = !email;
+  $("reach").hidden = !phone && !email;
 }
 
 (async () => {

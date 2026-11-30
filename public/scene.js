@@ -383,5 +383,5 @@
     list.forEach(e => (e.isIntersecting ? inView.add(e.target) : inView.delete(e.target)));
     button.classList.toggle("away", inView.size > 0);
   });
-  document.querySelectorAll(".welcome, #book, .follow").forEach(part => watch.observe(part));
+  document.querySelectorAll(".welcome, #book, .reach, .follow").forEach(part => watch.observe(part));
 })();
