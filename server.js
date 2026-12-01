@@ -1,5 +1,5 @@
 // Mario Cuts booking server. No third-party packages. Run ONE instance only.
-const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), net = require("net");
 const cfg = require("./config");
 
 const PASSWORD = process.env.OWNER_PASSWORD || "";
@@ -100,7 +100,34 @@ const sha = s => crypto.createHash("sha256").update(String(s)).digest();
 const cookie = req => (/(?:^|;\s*)owner=([a-f0-9]{64})/.exec(req.headers.cookie || "") || [])[1];
 const isOwner = req => (sessions.get(cookie(req)) || 0) > Date.now();
 const setCookie = (v, age) => `owner=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${PROD ? "; Secure" : ""}`;
-const clientIp = req => (process.env.TRUST_PROXY === "1" && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress;
+// The visitor's address. On Render, Cloudflare sets CF-Connecting-IP itself. X-Forwarded-For can start with
+// whatever the visitor typed, so it is only used when that header is missing.
+function clientIp(req) {
+  const proxy = process.env.TRUST_PROXY === "1";
+  const found = [proxy && req.headers["cf-connecting-ip"], proxy && String(req.headers["x-forwarded-for"] || "").split(",")[0], req.socket.remoteAddress]
+    .map(v => String(v || "").trim()).find(v => net.isIP(v)) || "unknown";
+  return network(found);
+}
+// One IPv6 connection owns a whole block of addresses, so those count as one (the first four groups).
+function network(ip) {
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (v4) return v4[1];
+  if (net.isIP(ip) !== 6) return ip;
+  const [head, tail] = ip.split("%")[0].split("::").map(part => part ? part.split(":") : []);
+  const groups = tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head;
+  return groups.slice(0, 4).map(g => parseInt(g, 16).toString(16)).join(":") + "::/64";
+}
+// Bookings remember a scrambled form of the address, never the address itself.
+const SECRET_FILE = path.join(DATA_DIR, "ip-secret");
+if (!fs.existsSync(SECRET_FILE)) fs.writeFileSync(SECRET_FILE, crypto.randomBytes(32).toString("hex"), { mode: 0o600 });
+const IP_SECRET = fs.readFileSync(SECRET_FILE, "utf8");
+const ipKey = ip => crypto.createHmac("sha256", IP_SECRET).update(ip).digest("hex");
+// A US number that could be real: area code and next three digits don't start with 0 or 1, and not one digit repeated.
+function realPhone(v) {
+  let d = typeof v === "string" ? v.replace(/\D/g, "") : "";
+  if (d.length === 11 && d[0] === "1") d = d.slice(1);
+  return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) && !/^(\d)\1{9}$/.test(d) ? d : "";
+}
 
 // ---- Customer accounts ----
 const scrypt = require("util").promisify(crypto.scrypt);
@@ -214,7 +241,7 @@ async function account(route, req, res, ip) {
     }
     if (!users.some(u => u.id === user.id)) return send(res, 404, { error: "Account not found." });
     // Cancel upcoming visits and strip personal details from this account's records.
-    save(bookings.map(x => x.userId !== user.id ? x : { ...x, status: upcoming(x) ? "cancelled" : x.status, name: "Deleted account", phone: "", userId: undefined, cancelHash: undefined }));
+    save(bookings.map(x => x.userId !== user.id ? x : { ...x, status: upcoming(x) ? "cancelled" : x.status, name: "Deleted account", phone: "", userId: undefined, cancelHash: undefined, ipKey: undefined }));
     saveUsers(users.filter(u => u.id !== user.id));
     return send(res, 200, { ok: true }, { "Set-Cookie": custCookie("", 0) });
   }
@@ -309,20 +336,24 @@ async function handle(req, res) {
     if (limited("book:" + ip, 8, 36e5) || limited("book:all", 100, 36e5)) return send(res, 429, { error: "Too many requests. Please try again later or call the shop." });
     const service = cfg.services.find(s => s.id === b.service);
     const name = typeof b.name === "string" ? b.name.trim() : "";
-    const digits = typeof b.phone === "string" ? b.phone.replace(/\D/g, "") : "";
+    const digits = realPhone(b.phone);
     if (!service) return send(res, 400, { error: "Pick a service." });
     if (!validDate(b.date) || !inHours(b.date, b.time, service.minutes) || !isFuture(b.date, b.time)) return send(res, 400, { error: "Pick an available date and time." });
     if (!name || name.length > 60) return send(res, 400, { error: "Enter your name." });
-    if (digits.length < 10 || digits.length > 15) return send(res, 400, { error: "Enter a phone number with area code." });
+    if (!digits) return send(res, 400, { error: "Enter a real phone number with area code." });
     const user = currentUser(req); // guests can still book without an account
     if (user && bookings.filter(x => x.userId === user.id && upcoming(x)).length >= cfg.maxActivePerPhone)
       return send(res, 409, { error: "Your account has the maximum number of upcoming bookings." });
     // No await between this check and save(), so two requests cannot take one slot.
+    // Upcoming bookings from one internet connection. It is saved with each booking, so a restart doesn't reset it.
+    const from = ipKey(ip);
+    if (bookings.filter(x => x.ipKey === from && upcoming(x)).length >= cfg.maxActivePerIp)
+      return send(res, 409, { error: "This internet connection has the maximum of " + cfg.maxActivePerIp + " upcoming bookings. Contact the shop to book more." });
     if (!openTimes(b.date, service.minutes).includes(b.time)) return send(res, 409, { error: "Sorry, that time was just taken." });
     if (bookings.filter(x => x.phone === digits && x.status === "booked" && isFuture(x.date, x.time)).length >= cfg.maxActivePerPhone)
       return send(res, 409, { error: "This phone number has the maximum number of upcoming bookings." });
     const token = crypto.randomBytes(24).toString("hex");
-    save([...bookings, { id: crypto.randomUUID(), name, phone: digits, service: service.name, price: service.price, minutes: service.minutes, date: b.date, time: b.time, status: "booked", cancelHash: sha(token).toString("hex"), userId: user ? user.id : undefined }]);
+    save([...bookings, { id: crypto.randomUUID(), name, phone: digits, service: service.name, price: service.price, minutes: service.minutes, date: b.date, time: b.time, status: "booked", cancelHash: sha(token).toString("hex"), userId: user ? user.id : undefined, ipKey: from }]);
     return send(res, 201, { cancelToken: token, saved: !!user });
   }
   if (route === "POST /api/cancel") {
@@ -392,7 +423,7 @@ async function handle(req, res) {
       lastDay: addDays(shopNow().date, cfg.daysAhead),
       venmo: VENMO,
       shop: cfg.shop,
-      bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ...b }) => ({ ...b, minutes: lengthOf(b), code: payCode(b), tip: tipOf(b), openMoney: openMoney(b) })),
+      bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ipKey, ...b }) => ({ ...b, minutes: lengthOf(b), code: payCode(b), tip: tipOf(b), openMoney: openMoney(b) })),
       earned: bookings.filter(b => b.status === "earned").map(({ date, price, tip }) => ({ date, price, tip: tip || 0 }))
     });
     if (route === "POST /api/owner/payment") {
@@ -448,4 +479,4 @@ http.createServer((req, res) => handle(req, res).catch(e => {
   const bad = ["type", "json"].includes(e.message) || e instanceof SyntaxError;
   if (!bad) console.error(e);
   if (!res.headersSent) send(res, bad ? 400 : 500, { error: bad ? "Bad request." : "Server error. Your change was not saved." });
-})).listen(process.env.PORT || 3000, "0.0.0.0", () => console.log("Mario Cuts is running"));
+})).listen(process.env.PORT || 3000, process.env.BIND_HOST || "0.0.0.0", () => console.log("Mario Cuts is running"));

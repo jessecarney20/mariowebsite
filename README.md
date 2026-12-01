@@ -8,7 +8,7 @@ Windows PowerShell:  `$env:OWNER_PASSWORD='choose-a-long-password'; npm start`
 Then open http://localhost:3000
 
 ## Settings
-Services, prices, lengths, hours, phone, email and address: `config.js`.
+Services, prices, lengths, hours, phone, email and address: `config.js`. Booking limits are there too (`maxActivePerPhone`, `maxActivePerIp`).
 `minutes` on each service is how long it holds the chair. Start times run back to back from opening time and from the end of each booking, so appointments never overlap or run past closing.
 `openHour` and `closeHour` are the usual hours; `dayHours` gives particular days different ones. Days not in `openDays` are closed.
 `daysAhead` in the same file is how far ahead customers can book or reschedule (14 = two weeks). Appointments already booked further out stay on the list.
