@@ -366,8 +366,30 @@ async function handle(req, res) {
   if (url.pathname.startsWith("/api/owner/")) {
     if (!isOwner(req)) return send(res, 401, { error: "Please sign in." });
     // "earned" records are all that is left of finished cuts after the list is cleared: a date and a price, for revenue.
+    // Mario writes people in himself. Any time of day is his call, but two appointments can never overlap.
+    // The phone number is optional, and the customer limit doesn't apply.
+    if (route === "POST /api/owner/add") {
+      const b = await readJson(req);
+      const service = cfg.services.find(s => s.id === b.service);
+      const name = typeof b.name === "string" ? b.name.trim() : "";
+      const typed = typeof b.phone === "string" ? b.phone.trim() : "";
+      const digits = typed.replace(/\D/g, "");
+      const today = shopNow().date, d = b.date;
+      if (!service) return send(res, 400, { error: "Pick a service." });
+      if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d + "T12:00:00Z")) || addDays(d, 0) !== d || d < today || d > addDays(today, cfg.daysAhead))
+        return send(res, 400, { error: "Pick a date from today to " + cfg.daysAhead + " days ahead." });
+      if (typeof b.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time) || toMinutes(b.time) + service.minutes > 24 * 60) return send(res, 400, { error: "Pick a time." });
+      if (!name || name.length > 60) return send(res, 400, { error: "Enter their name." });
+      if (typed && (digits.length < 10 || digits.length > 15)) return send(res, 400, { error: "Enter the phone number with area code, or leave it empty." });
+      const start = toMinutes(b.time);
+      if (busy(d).some(([from, to]) => start < to && start + service.minutes > from)) return send(res, 409, { error: "That time overlaps another appointment." });
+      save([...bookings, { id: crypto.randomUUID(), name, phone: digits, service: service.name, price: service.price, minutes: service.minutes, date: d, time: b.time, status: "booked" }]);
+      return send(res, 201, { ok: true });
+    }
     if (route === "GET /api/owner/bookings") return send(res, 200, {
       now: shopNow(),
+      services: cfg.services,
+      lastDay: addDays(shopNow().date, cfg.daysAhead),
       venmo: VENMO,
       shop: cfg.shop,
       bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ...b }) => ({ ...b, minutes: lengthOf(b), code: payCode(b), tip: tipOf(b), openMoney: openMoney(b) })),

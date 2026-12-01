@@ -31,6 +31,17 @@
     <div id="toCheck" class="box warn row" hidden><span id="toCheckText"></span><button type="button" id="showMoney">Show them</button></div>
     <div id="unmarked" class="box warn row" hidden><span id="unmarkedText"></span><button type="button" id="showUnmarked">Show them</button></div>
     <h3>Appointments</h3>
+    <button type="button" class="primary" id="addStart">Add an appointment</button>
+    <form id="addForm" class="box addForm" hidden>
+      <label for="addService">Service</label><select id="addService"></select>
+      <label for="addDate">Date</label><input id="addDate" type="date" required>
+      <label for="addTime">Time</label><select id="addTime"></select>
+      <div id="addOtherBox" hidden><label for="addOther">Pick the time</label><input id="addOther" type="time"></div>
+      <label for="addName">Name</label><input id="addName" autocomplete="off" maxlength="60" required>
+      <label for="addPhone">Phone (you can leave this empty)</label><input id="addPhone" type="tel" autocomplete="off" maxlength="30">
+      <div class="row"><button type="button" id="addClose">Close</button><button class="primary" id="addGo">Save</button></div>
+      <p id="addResult" role="status"></p>
+    </form>
     <div class="stats"><div class="box">Today<b id="sToday">0</b></div><div class="box">Upcoming<b id="sUp">0</b></div><div class="box">Upcoming value<b id="sValue">$0</b></div></div>
     <label for="filter">Show</label>
     <select id="filter"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="open">Past, needs marking</option><option value="closed">Done and cancelled</option><option value="money">Venmo to sort out</option></select>

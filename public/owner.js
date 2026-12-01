@@ -10,7 +10,7 @@ const isUpcoming = b => b.status === "booked" && b.date + b.time > data.now.date
 let data = null;
 function show(signedIn) {
   $("login").hidden = signedIn; $("dash").hidden = !signedIn;
-  if (!signedIn) { data = null; $("list").replaceChildren(); $("resetResult").textContent = ""; closeClear(); $("clearResult").textContent = ""; }
+  if (!signedIn) { closeAdd(); data = null; $("list").replaceChildren(); $("resetResult").textContent = ""; closeClear(); $("clearResult").textContent = ""; }
 }
 async function api(url, body) {
   const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
@@ -62,7 +62,7 @@ function render() {
     if (b.date !== day) { day = b.date; $("list").append(el("h3", nice(day))); }
     const card = el("div", null, "box row"), info = el("div");
     const call = el("a", b.phone); call.href = "tel:" + b.phone.replace(/\D/g, ""); call.style.color = "inherit";
-    info.append(el("strong", clock(b.time) + " · " + b.name), el("div", b.service + " · $" + b.price + (b.minutes ? " · " + b.minutes + " min" : "")), call, el("div", "Status: " + b.status, "mute"));
+    info.append(el("strong", clock(b.time) + " · " + b.name), el("div", b.service + " · $" + b.price + (b.minutes ? " · " + b.minutes + " min" : "")), b.phone ? call : el("div", "No phone number", "mute"), el("div", "Status: " + b.status, "mute"));
     card.append(info);
     const venmo = venmoRow(b);
     if (venmo) card.append(venmo);
@@ -78,7 +78,7 @@ function render() {
         };
         acts.append(btn);
       });
-      if (isUpcoming(b)) { const line = el("div", null, "remindRow"); line.append(reminderLink(b)); card.append(line); }
+      if (isUpcoming(b) && b.phone) { const line = el("div", null, "remindRow"); line.append(reminderLink(b)); card.append(line); }
       card.append(acts);
     }
     $("list").append(card);
@@ -137,6 +137,58 @@ function venmoRow(b) {
   } else return null;
   return box;
 }
+// ---- Add an appointment by hand (walk-ins, texts, calls) ----
+let addAsk = 0;
+// Free times for the chosen cut and day, plus "Another time" for anything else he wants.
+async function addTimes() {
+  const mine = ++addAsk, date = $("addDate").value, before = $("addTime").value;
+  $("addGo").disabled = true;
+  let free = [];
+  try { if (date) free = (await api("/api/times?date=" + encodeURIComponent(date) + "&service=" + encodeURIComponent($("addService").value))).times.filter(x => x.open); }
+  catch { $("addResult").textContent = "Open times could not be loaded. You can still pick another time."; }
+  if (mine !== addAsk) return;
+  const option = (value, text) => { const o = el("option", text); o.value = value; return o; };
+  $("addTime").replaceChildren(...free.map(x => option(x.time, clock(x.time))), option("other", "Another time"));
+  if (free.some(x => x.time === before)) $("addTime").value = before;
+  showOther();
+  $("addGo").disabled = false;
+}
+function showOther() {
+  const other = $("addTime").value === "other";
+  $("addOtherBox").hidden = !other; $("addOther").required = other;
+}
+function closeAdd() {
+  addAsk++; $("addForm").reset(); $("addForm").hidden = true; $("addStart").hidden = false; $("addResult").textContent = "";
+}
+$("addStart").onclick = () => {
+  if (!data) return;
+  $("addService").replaceChildren(...data.services.map(s => { const o = el("option", s.name + " · $" + s.price + " · " + s.minutes + " min"); o.value = s.id; return o; }));
+  $("addDate").min = data.now.date; $("addDate").max = data.lastDay; $("addDate").value = data.now.date;
+  $("addForm").hidden = false; $("addStart").hidden = true;
+  addTimes();
+};
+$("addClose").onclick = () => { closeAdd(); $("addStart").focus(); };
+$("addService").onchange = $("addDate").onchange = () => { $("addResult").textContent = ""; addTimes(); };
+$("addTime").onchange = showOther;
+$("addForm").onsubmit = async e => {
+  e.preventDefault();
+  const time = $("addTime").value === "other" ? $("addOther").value : $("addTime").value;
+  const entry = { service: $("addService").value, date: $("addDate").value, time, name: $("addName").value, phone: $("addPhone").value };
+  $("addGo").disabled = true; $("addResult").textContent = "Saving...";
+  try {
+    await api("/api/owner/add", entry);
+    // The form stays open on the same day, ready for the next person.
+    $("addResult").textContent = "Added " + entry.name.trim() + ", " + nice(entry.date) + " at " + clock(entry.time) + ".";
+    $("addName").value = ""; $("addPhone").value = ""; $("addOther").value = "";
+    $("filter").value = "upcoming";
+    await load();
+  } catch (x) {
+    const noReply = x instanceof TypeError || x instanceof SyntaxError;
+    $("addResult").textContent = noReply ? "No reply from the site. Check the list before you try again." : x.message;
+  }
+  if (data) await addTimes();
+};
+
 $("showMoney").onclick = () => { $("filter").value = "money"; render(); $("filter").scrollIntoView({ block: "start" }); };
 $("filter").onchange = render;
 $("showUnmarked").onclick = () => { $("filter").value = "open"; render(); $("filter").scrollIntoView({ block: "start" }); };
