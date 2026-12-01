@@ -202,6 +202,8 @@ $("form").onsubmit = async e => {
   try {
     const { cancelToken, saved } = await api("/api/bookings", { ...chosen, name: $("name").value, phone: $("phone").value });
     fillTicket("done", chosen);
+    const booked = config.services.find(x => x.id === chosen.service);
+    $("calLink").href = "/calendar.ics?" + new URLSearchParams({ service: booked.name, date: chosen.date, time: chosen.time });
     history.replaceState(null, "", "#cancel=" + cancelToken);
     showCancel();
     time = null; sending = false;

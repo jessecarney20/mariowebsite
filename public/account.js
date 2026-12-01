@@ -54,7 +54,9 @@ function fill(box, rows) {
         }
         act(cancel, async () => { await api("/api/my/cancel", { id: b.id }); say("Booking cancelled." + (cancel.dataset.paid ? " Contact Mario about your Venmo money." : "")); await load(); });
       };
-      actions.append(move, cancel); card.append(actions, panel);
+      const cal = el("a", "Add to calendar", "navlink");
+      cal.href = "/calendar.ics?" + new URLSearchParams({ service: b.service, date: b.date, time: b.time, minutes: b.minutes });
+      actions.append(move, cancel, cal); card.append(actions, panel);
       if (b.pay.state !== "none" || b.canPay) card.append(payPart(b));
       if (b.pay.state === "sent" || b.pay.state === "got") cancel.dataset.paid = "yes";
     }

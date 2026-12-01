@@ -78,11 +78,23 @@ function render() {
         };
         acts.append(btn);
       });
+      if (isUpcoming(b)) { const line = el("div", null, "remindRow"); line.append(reminderLink(b)); card.append(line); }
       card.append(acts);
     }
     $("list").append(card);
   });
 }
+// Opens Mario's own Messages app with the reminder written out. Nothing is sent until he taps send.
+function reminderLink(b) {
+  const digits = b.phone.replace(/\D/g, ""), shop = data.shop;
+  const number = digits.length === 10 ? "+1" + digits : "+" + digits;
+  const text = "Hi " + b.name.split(/\s+/)[0] + ", this is " + shop.name + ". Reminder: your appointment (" + b.service + ") is "
+    + nice(b.date) + " at " + clock(b.time) + (shop.address ? " at " + shop.address : "") + ". Text me if you need to change it.";
+  const a = el("a", "Text reminder", "navlink");
+  a.href = "sms:" + number + "?&body=" + encodeURIComponent(text);
+  return a;
+}
+
 // ---- Venmo. The site can't see the account, so only a look in the Venmo app confirms money. ----
 async function payment(id, action, amount) {
   try { await api("/api/owner/payment", { id, action, amount }); $("msg").textContent = "Payment updated."; } catch (x) { $("msg").textContent = x.message; }

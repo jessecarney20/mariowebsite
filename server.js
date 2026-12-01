@@ -255,12 +255,40 @@ const FILES = {
   "/leather.jpg": ["leather.jpg", "image/jpeg"], "/tilt.js": ["tilt.js", "text/javascript"]
 };
 
+// ---- "Add to calendar": a file the customer's phone can open. It holds no names or numbers. ----
+// Times have no zone, so the calendar shows the same clock time as the shop.
+function calendarFile(query) {
+  const service = cfg.services.find(s => s.name === query.get("service"));
+  const d = query.get("date") || "", t = query.get("time") || "";
+  if (!service || !/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d + "T12:00:00Z")) || addDays(d, 0) !== d || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return null;
+  const minutes = Number(query.get("minutes"));
+  const length = Number.isInteger(minutes) && minutes >= 5 && minutes <= 240 ? minutes : service.minutes;
+  const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, "").slice(0, 15);
+  const start = Date.parse(d + "T" + t + ":00Z");
+  const text = v => String(v).replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n");
+  const alarm = before => ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + text(cfg.shop.name + " appointment"), "TRIGGER:" + before, "END:VALARM"];
+  const contact = cfg.shop.phone ? " To change it, contact Mario at " + cfg.shop.phone + "." : "";
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mario Cuts//Booking//EN", "BEGIN:VEVENT",
+    "UID:" + sha(service.id + d + t).toString("hex").slice(0, 32) + "@mario-cuts",
+    "DTSTAMP:" + stamp(Date.now()) + "Z", "DTSTART:" + stamp(start), "DTEND:" + stamp(start + length * 6e4),
+    "SUMMARY:" + text(cfg.shop.name + ": " + service.name),
+    ...(cfg.shop.address ? ["LOCATION:" + text(cfg.shop.address)] : []),
+    "DESCRIPTION:" + text(service.name + " at " + cfg.shop.name + "." + contact),
+    ...alarm("-P1D"), ...alarm("-PT2H"), "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, "http://x"), route = req.method + " " + url.pathname, ip = clientIp(req);
   if (req.method === "GET" && Object.hasOwn(FILES, url.pathname)) {
     const [name, type] = FILES[url.pathname];
     res.writeHead(200, { ...SECURITY, "Content-Type": /^text\/|svg/.test(type) ? type + "; charset=utf-8" : type });
     return res.end(fs.readFileSync(path.join(__dirname, "public", name)));
+  }
+  if (route === "GET /calendar.ics") {
+    const file = calendarFile(url.searchParams);
+    if (!file) return send(res, 400, { error: "That calendar link is not valid." });
+    res.writeHead(200, { ...SECURITY, "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="mario-cuts.ics"', "Cache-Control": "no-store" });
+    return res.end(file);
   }
   if (/^\/api\/(me|signup|login|logout|my\/[a-z]+)$/.test(url.pathname)) return account(route, req, res, ip);
   if (route === "GET /api/config") {
@@ -341,6 +369,7 @@ async function handle(req, res) {
     if (route === "GET /api/owner/bookings") return send(res, 200, {
       now: shopNow(),
       venmo: VENMO,
+      shop: cfg.shop,
       bookings: bookings.filter(b => b.status !== "earned").map(({ cancelHash, userId, ...b }) => ({ ...b, minutes: lengthOf(b), code: payCode(b), tip: tipOf(b), openMoney: openMoney(b) })),
       earned: bookings.filter(b => b.status === "earned").map(({ date, price, tip }) => ({ date, price, tip: tip || 0 }))
     });
