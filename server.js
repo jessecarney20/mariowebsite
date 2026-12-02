@@ -39,7 +39,10 @@ const toTime = m => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
 const lengthOf = b => b.minutes || (cfg.services.find(s => s.name === b.service) || {}).minutes || 45;
 // The parts of a day already booked, in order. "skip" leaves out a booking that is being moved.
 const busy = (d, skip) => bookings.filter(b => b !== skip && b.time && b.status !== "cancelled" && b.date === d)
-  .map(b => [toMinutes(b.time), toMinutes(b.time) + lengthOf(b)]).sort((a, b) => a[0] - b[0]);
+  .map(b => [toMinutes(b.time), toMinutes(b.time) + lengthOf(b)])
+  // Time Mario has blocked off in config.js (the "blocks" list). Skipping a booking never frees these.
+  .concat((cfg.blocks || []).filter(x => x.date === d).map(x => [toMinutes(x.from), toMinutes(x.to)]))
+  .sort((a, b) => a[0] - b[0]);
 // Start times for an appointment this long. They run back to back from opening time and from the end of each booking,
 // so appointments never overlap, never run past closing, and leave no needless gaps.
 function openTimes(d, minutes, skip) {

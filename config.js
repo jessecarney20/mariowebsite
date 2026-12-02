@@ -15,6 +15,8 @@ module.exports = {
   // Days with different hours: day number: [open, close]. Tuesday to Thursday open at 10.
   dayHours: { 2: [10, 18], 3: [10, 18], 4: [10, 18] },
   daysAhead: 14,               // how far ahead people can book: 14 = two weeks
+  // Time off: customers can't book inside these. Example: { date: "2026-12-02", from: "10:00", to: "15:00" }. Remove old ones any time.
+  blocks: [{ date: "2026-12-02", from: "10:00", to: "15:00" }],
   maxActivePerPhone: 2,
   maxActivePerIp: 5
 };
